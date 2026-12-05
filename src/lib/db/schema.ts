@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GitHubResource } from "@/lib/github/rate-limit";
 import type { Signals, Verdict } from "@/lib/health/types";
+import type { RepoManifest } from "@/lib/repo/fetch-manifest";
 
 /**
  * One row per package: the raw signals from the last successful fetch.
@@ -87,3 +88,11 @@ export const refreshQueue = pgTable(
   },
   (table) => [index("refresh_queue_order_idx").on(table.priority, table.enqueuedAt)],
 );
+
+/** The dependency list read from a repository, so repeat visits don't re-read GitHub. */
+export const repoManifests = pgTable("repo_manifests", {
+  /** `owner/repo`, lowercased: GitHub names are case-insensitive. */
+  key: text("key").primaryKey(),
+  manifest: jsonb("manifest").$type<RepoManifest>().notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+});

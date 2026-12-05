@@ -1,9 +1,11 @@
 import "server-only";
 import { DrizzleGuardStore } from "./drizzle-guard-store";
 import { DrizzleQueueStore } from "./drizzle-queue-store";
+import { DrizzleRepoStore } from "./drizzle-repo-store";
 import { DrizzleStore, type Database } from "./drizzle-store";
 import { MemoryGuardStore, type GuardStore } from "./guard-store";
 import { MemoryQueueStore, type QueueStore } from "./queue-store";
+import { MemoryRepoStore, type RepoStore } from "./repo-store";
 import * as schema from "./schema";
 import { MemoryStore, type ReportStore } from "./store";
 
@@ -11,6 +13,7 @@ export interface Stores {
   reports: ReportStore;
   guard: GuardStore;
   queue: QueueStore;
+  repos: RepoStore;
 }
 
 /**
@@ -38,6 +41,7 @@ function memoryStores(): Stores {
     reports: new MemoryStore(),
     guard: new MemoryGuardStore(),
     queue: new MemoryQueueStore(),
+    repos: new MemoryRepoStore(),
   };
 }
 
@@ -46,6 +50,7 @@ function drizzleStores(db: Database): Stores {
     reports: new DrizzleStore(db),
     guard: new DrizzleGuardStore(db),
     queue: new DrizzleQueueStore(db),
+    repos: new DrizzleRepoStore(db),
   };
 }
 
