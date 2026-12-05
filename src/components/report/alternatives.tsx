@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChipLink } from "@/components/chip-link";
 import { ButtonLink } from "@/components/button-link";
 import { Section } from "@/components/section";
 import { comparePath } from "@/lib/paths";
@@ -49,15 +50,9 @@ export async function Alternatives({ name }: { name: string }) {
       <ul className="flex flex-wrap gap-2">
         {shown.map((alternative) => (
           <li key={alternative}>
-            <Link
-              href={comparePath([name, alternative])}
-              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 font-mono text-sm hover:border-line-strong hover:bg-sunken"
-            >
-              <span className="text-muted" aria-hidden>
-                vs
-              </span>
+            <ChipLink href={comparePath([name, alternative])} prefix="vs">
               {alternative}
-            </Link>
+            </ChipLink>
           </li>
         ))}
       </ul>
