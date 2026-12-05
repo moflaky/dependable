@@ -21,10 +21,12 @@ export interface FetchJsonOptions {
   headers?: Record<string, string>;
   body?: unknown;
   timeoutMs?: number;
+  /** Sees every response's headers, including failed ones (e.g. to read rate-limit headers). */
+  onHeaders?: (headers: Headers) => void;
 }
 
 export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}): Promise<T> {
-  const { method = "GET", headers = {}, body, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const { method = "GET", headers = {}, body, timeoutMs = DEFAULT_TIMEOUT_MS, onHeaders } = options;
 
   const response = await fetch(url, {
     method,
@@ -40,6 +42,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     cache: "no-store",
   });
 
+  onHeaders?.(response.headers);
   if (!response.ok) throw new HttpError(response.status, url);
   return (await response.json()) as T;
 }

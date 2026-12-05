@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { authorShares, fromGraphQL, fromRest, type GraphQLResponse } from "./client";
+import {
+  authorShares,
+  fromGraphQL,
+  fromRest,
+  RateLimitedError,
+  type GraphQLResponse,
+} from "./client";
 
 const author = (login: string) => ({ name: login, email: null, user: { login } });
 
@@ -88,5 +94,14 @@ describe("fromRest", () => {
     expect(repo.archived).toBe(true);
     expect(repo.commitsLastYear).toBeNull();
     expect(repo.topAuthorShare).toBeNull();
+  });
+});
+
+describe("fromGraphQL rate limits", () => {
+  it("throws when GitHub reports the budget is spent", () => {
+    const response: GraphQLResponse = {
+      errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }],
+    };
+    expect(() => fromGraphQL(response, new Date())).toThrow(RateLimitedError);
   });
 });

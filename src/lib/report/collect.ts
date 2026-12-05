@@ -1,4 +1,4 @@
-import { fetchGitHubRepo } from "@/lib/github/client";
+import { fetchGitHubRepo, type GitHubOptions } from "@/lib/github/client";
 import { parseGitHubRepo } from "@/lib/github/repo-url";
 import type { Signals } from "@/lib/health/types";
 import { fetchWeeklyDownloads } from "@/lib/npm/downloads";
@@ -8,6 +8,8 @@ import { fetchAdvisories } from "@/lib/osv/client";
 export interface CollectOptions {
   githubToken?: string;
   now: Date;
+  githubApi?: GitHubOptions["api"];
+  onRateLimit?: GitHubOptions["onRateLimit"];
 }
 
 /**
@@ -19,7 +21,7 @@ export interface CollectOptions {
  */
 export async function collectSignals(
   name: string,
-  { githubToken, now }: CollectOptions,
+  { githubToken, now, githubApi, onRateLimit }: CollectOptions,
 ): Promise<Signals | null> {
   const npm = await fetchNpmPackage(name);
   if (!npm) return null;
@@ -27,7 +29,7 @@ export async function collectSignals(
   const repo = parseGitHubRepo(npm.repository);
   const [downloads, github, advisories, definitelyTyped] = await Promise.all([
     fetchWeeklyDownloads(name),
-    repo ? fetchGitHubRepo(repo, { token: githubToken, now }) : null,
+    repo ? fetchGitHubRepo(repo, { token: githubToken, now, api: githubApi, onRateLimit }) : null,
     fetchAdvisories(name, npm.latestVersion),
     npm.bundlesTypes ? false : hasDefinitelyTyped(name),
   ]);

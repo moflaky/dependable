@@ -1,5 +1,6 @@
-import { fetchJsonOrNull } from "@/lib/http";
+import { fetchJsonOrNull, HttpError } from "@/lib/http";
 import { countInWindow, PAGE_SIZE } from "./issue-window";
+import { readRateLimit, type RateLimitReading } from "./rate-limit";
 import type { GitHubRepoRef } from "./repo-url";
 
 const API = "https://api.github.com";
@@ -79,6 +80,7 @@ interface CommitAuthor {
 }
 
 export interface GraphQLResponse {
+  errors?: { type?: string; message: string }[];
   data?: {
     repository: {
       nameWithOwner: string;
@@ -114,7 +116,16 @@ export function authorShares(authors: (CommitAuthor | null)[]): {
   return { recentAuthors: counts.size, topAuthorShare: total === 0 ? null : top / total };
 }
 
+/** GitHub reports an exhausted GraphQL budget inside a 200 response, not as a status code. */
+export class RateLimitedError extends Error {
+  constructor() {
+    super("GitHub rate limit reached");
+    this.name = "RateLimitedError";
+  }
+}
+
 export function fromGraphQL(response: GraphQLResponse, now: Date): GitHubRepo | null {
+  if (response.errors?.some((error) => error.type === "RATE_LIMITED")) throw new RateLimitedError();
   const repo = response.data?.repository;
   if (!repo) return null;
   const created = repo.recentIssues.nodes.map((n) => n.createdAt);
@@ -141,10 +152,13 @@ export function fromGraphQL(response: GraphQLResponse, now: Date): GitHubRepo | 
   };
 }
 
-async function fetchViaGraphQL(ref: GitHubRepoRef, token: string, now: Date) {
+type OnHeaders = (headers: Headers) => void;
+
+async function fetchViaGraphQL(ref: GitHubRepoRef, token: string, now: Date, onHeaders: OnHeaders) {
   const response = await fetchJsonOrNull<GraphQLResponse>(`${API}/graphql`, {
     method: "POST",
     headers: { authorization: `bearer ${token}` },
+    onHeaders,
     body: {
       query: QUERY,
       variables: {
@@ -185,14 +199,47 @@ export function fromRest(repo: RestRepo): GitHubRepo {
   };
 }
 
-async function fetchViaRest(ref: GitHubRepoRef) {
-  const repo = await fetchJsonOrNull<RestRepo>(`${API}/repos/${ref.owner}/${ref.repo}`);
+async function fetchViaRest(ref: GitHubRepoRef, token: string | undefined, onHeaders: OnHeaders) {
+  const repo = await fetchJsonOrNull<RestRepo>(`${API}/repos/${ref.owner}/${ref.repo}`, {
+    headers: token ? { authorization: `bearer ${token}` } : {},
+    onHeaders,
+  });
   return repo ? fromRest(repo) : null;
 }
 
+// ── Choosing an API ──────────────────────────────────────────────────────────
+
+/** GraphQL gives the full picture; REST is a separate budget with fewer signals. */
+export type GitHubApi = "graphql" | "rest";
+
+export interface GitHubOptions {
+  token?: string;
+  now: Date;
+  /** Which API to try first. Callers switch to REST when the GraphQL budget runs low. */
+  api?: GitHubApi;
+  /** Called with every rate-limit reading GitHub sends back. */
+  onRateLimit?: (reading: RateLimitReading) => void;
+}
+
+const isRateLimited = (error: unknown) =>
+  error instanceof RateLimitedError ||
+  (error instanceof HttpError && (error.status === 403 || error.status === 429));
+
 export async function fetchGitHubRepo(
   ref: GitHubRepoRef,
-  { token, now }: { token?: string; now: Date },
+  { token, now, api = "graphql", onRateLimit }: GitHubOptions,
 ): Promise<GitHubRepo | null> {
-  return token ? fetchViaGraphQL(ref, token, now) : fetchViaRest(ref);
+  const onHeaders = (headers: Headers) => {
+    const reading = readRateLimit(headers);
+    if (reading) onRateLimit?.(reading);
+  };
+
+  if (!token || api === "rest") return fetchViaRest(ref, token, onHeaders);
+  try {
+    return await fetchViaGraphQL(ref, token, now, onHeaders);
+  } catch (error) {
+    // Out of GraphQL budget: a thinner report from REST beats no report.
+    if (isRateLimited(error)) return fetchViaRest(ref, token, onHeaders);
+    throw error;
+  }
 }
