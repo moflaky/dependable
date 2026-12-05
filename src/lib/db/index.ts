@@ -1,36 +1,50 @@
 import "server-only";
-import { DrizzleStore } from "./drizzle-store";
+import { DrizzleGuardStore } from "./drizzle-guard-store";
+import { DrizzleStore, type Database } from "./drizzle-store";
+import { MemoryGuardStore, type GuardStore } from "./guard-store";
 import * as schema from "./schema";
 import { MemoryStore, type ReportStore } from "./store";
 
+export interface Stores {
+  reports: ReportStore;
+  guard: GuardStore;
+}
+
 /**
- * Picks the store for this environment, once per process:
+ * Picks the backend for this environment, once per process:
  * - `DATABASE_URL` (or Netlify DB's `NETLIFY_DATABASE_URL`): Neon Postgres over HTTP.
  * - Local development without one: an embedded PGlite database in `.data/`, migrated on start.
  * - Production without one: memory only. The app still works, it just forgets between instances.
- */
-/**
+ *
  * Held on globalThis rather than in module scope: dev hot reloads and Next's separate
  * render environments re-evaluate this module, and two PGlite instances writing the
  * same folder corrupt it.
  */
-const holder = globalThis as typeof globalThis & { __dependableStore?: Promise<ReportStore> };
+const holder = globalThis as typeof globalThis & { __dependableStores?: Promise<Stores> };
 
-export function getStore(): Promise<ReportStore> {
-  holder.__dependableStore ??= createStore().catch((error) => {
+export function getStores(): Promise<Stores> {
+  holder.__dependableStores ??= createStores().catch((error) => {
     console.error("[dependable] Database unavailable, caching in memory instead.", error);
-    return new MemoryStore();
+    return memoryStores();
   });
-  return holder.__dependableStore;
+  return holder.__dependableStores;
 }
 
-async function createStore(): Promise<ReportStore> {
+function memoryStores(): Stores {
+  return { reports: new MemoryStore(), guard: new MemoryGuardStore() };
+}
+
+function drizzleStores(db: Database): Stores {
+  return { reports: new DrizzleStore(db), guard: new DrizzleGuardStore(db) };
+}
+
+async function createStores(): Promise<Stores> {
   const url = process.env.DATABASE_URL ?? process.env.NETLIFY_DATABASE_URL;
 
   if (url) {
     const { neon } = await import("@neondatabase/serverless");
     const { drizzle } = await import("drizzle-orm/neon-http");
-    return new DrizzleStore(drizzle(neon(url), { schema }));
+    return drizzleStores(drizzle(neon(url), { schema }));
   }
 
   if (process.env.NODE_ENV === "development") {
@@ -43,9 +57,9 @@ async function createStore(): Promise<ReportStore> {
     await mkdir(dataDir, { recursive: true });
     const db = drizzle(new PGlite(dataDir), { schema });
     await migrate(db, { migrationsFolder: "./drizzle" });
-    return new DrizzleStore(db);
+    return drizzleStores(db);
   }
 
   console.warn("[dependable] No DATABASE_URL set. Reports are cached in memory only.");
-  return new MemoryStore();
+  return memoryStores();
 }

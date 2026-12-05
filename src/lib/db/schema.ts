@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import type { GitHubResource } from "@/lib/github/rate-limit";
 import type { Signals, Verdict } from "@/lib/health/types";
 
 /**
@@ -49,3 +50,24 @@ export const snapshots = pgTable(
 
 export type PackageRow = typeof packages.$inferSelect;
 export type SnapshotRow = typeof snapshots.$inferSelect;
+
+/**
+ * Fixed-window counters for work that costs us upstream requests, keyed by something like
+ * `fetch:<hashed ip>`. Old windows are pruned by the queue job.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    hits: integer("hits").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.key, table.windowStart] })],
+);
+
+/** The last rate-limit headers GitHub sent, per API, shared by every server instance. */
+export const apiBudgets = pgTable("api_budgets", {
+  resource: text("resource").$type<GitHubResource>().primaryKey(),
+  remaining: integer("remaining").notNull(),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});

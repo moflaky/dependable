@@ -1,16 +1,11 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, describe, expect, it } from "vitest";
 import { signals } from "@/lib/health/fixtures";
 import { DrizzleStore } from "./drizzle-store";
-import * as schema from "./schema";
 import { MemoryStore, type ReportStore, type Snapshot } from "./store";
+import { testDatabase } from "./test-database";
 
 async function drizzleStore(): Promise<ReportStore> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "./drizzle" });
-  return new DrizzleStore(db);
+  return new DrizzleStore(await testDatabase());
 }
 
 const entry = (name: string, fetchedAt: string) => ({

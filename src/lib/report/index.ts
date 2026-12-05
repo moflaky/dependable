@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { getStore } from "@/lib/db";
+import { getStores } from "@/lib/db";
 import { searchCandidates } from "@/lib/npm/search";
 import { findSimilar, type Similar } from "@/lib/similar/find-similar";
 import { collectSignals } from "./collect";
@@ -20,7 +20,7 @@ export async function getReport(name: string): Promise<ReportResult> {
   cacheTag(`package:${name}`);
 
   const result = await loadReport(name, {
-    store: await getStore(),
+    store: (await getStores()).reports,
     collect: (pkg) =>
       collectSignals(pkg, { githubToken: process.env.GITHUB_TOKEN, now: new Date() }),
     now: () => new Date(),
@@ -36,7 +36,7 @@ export async function getReport(name: string): Promise<ReportResult> {
 export async function getRecentChecks(limit = 12) {
   "use cache";
   cacheLife("minutes");
-  const store = await getStore();
+  const store = (await getStores()).reports;
   return store.recent(limit).catch(() => []);
 }
 
