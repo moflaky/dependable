@@ -33,7 +33,9 @@ function severityOf(vuln: OsvVuln): Severity {
 /** Prefer the GitHub advisory ID: it has the most readable page. */
 function advisoryUrl(vuln: OsvVuln): string {
   const ghsa = [vuln.id, ...(vuln.aliases ?? [])].find((id) => id.startsWith("GHSA-"));
-  return ghsa ? `https://github.com/advisories/${ghsa}` : `https://osv.dev/vulnerability/${vuln.id}`;
+  return ghsa
+    ? `https://github.com/advisories/${ghsa}`
+    : `https://osv.dev/vulnerability/${vuln.id}`;
 }
 
 export function toAdvisories(response: OsvResponse): Advisory[] {

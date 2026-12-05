@@ -11,7 +11,10 @@ export function isValidPackageName(name: string): boolean {
 
 /** Normalises user input (`Zod `, `/@types/node/`) into a candidate package name. */
 export function normalizePackageName(input: string): string {
-  return input.trim().toLowerCase().replace(/^\/+|\/+$/g, "");
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/^\/+|\/+$/g, "");
 }
 
 /** The registry wants scoped names with the slash encoded: `@scope%2fname`. */

@@ -25,27 +25,47 @@ export interface GitHubRepo {
 // ── GraphQL (token present) ──────────────────────────────────────────────────
 
 const QUERY = /* GraphQL */ `
-  query Repo($owner: String!, $name: String!, $since: GitTimestamp!, $opened: String!, $closed: String!) {
+  query Repo(
+    $owner: String!
+    $name: String!
+    $since: GitTimestamp!
+    $opened: String!
+    $closed: String!
+  ) {
     repository(owner: $owner, name: $name) {
       nameWithOwner
       url
       stargazerCount
       isArchived
       pushedAt
-      issues(states: OPEN) { totalCount }
+      issues(states: OPEN) {
+        totalCount
+      }
       defaultBranchRef {
         target {
           ... on Commit {
             history(since: $since, first: 100) {
               totalCount
-              nodes { author { name email user { login } } }
+              nodes {
+                author {
+                  name
+                  email
+                  user {
+                    login
+                  }
+                }
+              }
             }
           }
         }
       }
     }
-    opened: search(query: $opened, type: ISSUE) { issueCount }
-    closed: search(query: $closed, type: ISSUE) { issueCount }
+    opened: search(query: $opened, type: ISSUE) {
+      issueCount
+    }
+    closed: search(query: $closed, type: ISSUE) {
+      issueCount
+    }
   }
 `;
 

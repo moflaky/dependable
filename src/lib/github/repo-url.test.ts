@@ -15,7 +15,10 @@ describe("parseGitHubRepo", () => {
   });
 
   it("reads the url from an object", () => {
-    expect(parseGitHubRepo({ url: "https://github.com/a/b.git" })).toEqual({ owner: "a", repo: "b" });
+    expect(parseGitHubRepo({ url: "https://github.com/a/b.git" })).toEqual({
+      owner: "a",
+      repo: "b",
+    });
   });
 
   it.each([undefined, null, "", "https://gitlab.com/a/b", "bitbucket:a/b", {}])(
