@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { getStores } from "@/lib/db";
 import { QUEUE_PRIORITY } from "@/lib/db/queue-store";
 import type { GitHubRepoRef } from "@/lib/github/repo-url";
@@ -14,6 +15,7 @@ export type { RepoPackage, RepoReport, RepoReportResult } from "./load-repo-repo
  * and reading the repository from GitHub is admitted per visitor.
  */
 export async function resolveRepoReport(ref: GitHubRepoRef): Promise<RepoReportResult> {
+  await connection(); // Request-time only: it reads the clock and the visitor's address.
   const { repos, reports } = await getStores();
   return loadRepoReport(ref, {
     repos,
