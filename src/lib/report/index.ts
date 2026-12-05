@@ -1,10 +1,12 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { getStores } from "@/lib/db";
-import { admit, githubApiFor, recordRateLimit } from "@/lib/guard";
+import { QUEUE_PRIORITY } from "@/lib/db/queue-store";
+import { admit } from "@/lib/guard";
 import { searchCandidates } from "@/lib/npm/search";
+import { enqueueRefresh } from "@/lib/queue";
 import { findSimilar, type Similar } from "@/lib/similar/find-similar";
-import { collectSignals } from "./collect";
+import { dependencies } from "./dependencies";
 import { loadReport, needsRefresh, type ReportResult } from "./load-report";
 
 export type { Similar } from "@/lib/similar/find-similar";
@@ -24,21 +26,9 @@ export async function getReport(
   "use cache";
   cacheTag(`package:${name}`);
 
-  const result = await loadReport(
-    name,
-    {
-      store: (await getStores()).reports,
-      collect: async (pkg) =>
-        collectSignals(pkg, {
-          githubToken: process.env.GITHUB_TOKEN,
-          now: new Date(),
-          githubApi: (await githubApiFor("interactive")) ?? "rest",
-          onRateLimit: recordRateLimit,
-        }),
-      now: () => new Date(),
-    },
-    { refresh: mode === "refresh" },
-  );
+  const result = await loadReport(name, await dependencies("interactive"), {
+    refresh: mode === "refresh",
+  });
 
   // Don't hold on to a failure or a gap for an hour: let the next visitor retry.
   if (result.status === "unavailable" || needsRefresh(result)) cacheLife("seconds");
@@ -56,6 +46,7 @@ export async function resolveReport(name: string): Promise<ReportResult> {
   const stored = await getReport(name);
   if (!needsRefresh(stored)) return stored;
   if (await admit("package")) return getReport(name, "refresh");
+  await enqueueRefresh([name], QUEUE_PRIORITY.visitor);
   return stored;
 }
 
