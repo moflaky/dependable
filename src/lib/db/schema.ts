@@ -1,0 +1,51 @@
+import {
+  bigint,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+import type { Signals, Verdict } from "@/lib/health/types";
+
+/**
+ * One row per package: the raw signals from the last successful fetch.
+ * Health is not stored. It is recomputed from signals on read, so improving a rule
+ * changes every report at once without refetching anything.
+ */
+export const packages = pgTable(
+  "packages",
+  {
+    name: text("name").primaryKey(),
+    signals: jsonb("signals").$type<Signals>().notNull(),
+    /** Denormalised from the evaluated signals so listings can filter without parsing JSON. */
+    verdict: text("verdict").$type<Verdict>().notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("packages_fetched_at_idx").on(table.fetchedAt)],
+);
+
+/**
+ * At most one row per package per day. Builds the history that no upstream API offers:
+ * how stars, open issues, and the verdict itself moved over time.
+ */
+export const snapshots = pgTable(
+  "snapshots",
+  {
+    name: text("name")
+      .notNull()
+      .references(() => packages.name, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    weeklyDownloads: bigint("weekly_downloads", { mode: "number" }).notNull(),
+    stars: integer("stars"),
+    openIssues: integer("open_issues"),
+    verdict: text("verdict").$type<Verdict>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.name, table.day] })],
+);
+
+export type PackageRow = typeof packages.$inferSelect;
+export type SnapshotRow = typeof snapshots.$inferSelect;
