@@ -25,7 +25,7 @@ export interface FetchJsonOptions {
   onHeaders?: (headers: Headers) => void;
 }
 
-export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}): Promise<T> {
+async function request(url: string, options: FetchJsonOptions): Promise<Response> {
   const { method = "GET", headers = {}, body, timeoutMs = DEFAULT_TIMEOUT_MS, onHeaders } = options;
 
   const response = await fetch(url, {
@@ -44,7 +44,26 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
 
   onHeaders?.(response.headers);
   if (!response.ok) throw new HttpError(response.status, url);
-  return (await response.json()) as T;
+  return response;
+}
+
+export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}): Promise<T> {
+  return (await (await request(url, options)).json()) as T;
+}
+
+/** Plain text (e.g. a raw file from GitHub), with a 404 as `null`. */
+export async function fetchTextOrNull(
+  url: string,
+  options: FetchJsonOptions = {},
+): Promise<string | null> {
+  try {
+    return await (
+      await request(url, { ...options, headers: { accept: "*/*", ...options.headers } })
+    ).text();
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 /** `fetchJson`, but a 404 becomes `null` instead of an error. */

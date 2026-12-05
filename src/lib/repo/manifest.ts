@@ -79,11 +79,19 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${body}package\\.json$`);
 }
 
-/** The package.json files to read: the root first, then every workspace that matches. */
+/** Workspaces that demonstrate or test the project rather than ship or build it. */
+const NOT_THE_PROJECT =
+  /(^|\/)(examples?|samples?|fixtures?|__fixtures__|tests?|__tests__|e2e|playgrounds?|benchmarks?)\//;
+
+/**
+ * The package.json files to read: the root first, then every workspace that matches,
+ * except examples, fixtures, and test apps, whose dependencies aren't the project's.
+ */
 export function manifestPaths(treePaths: string[], patterns: string[], max = MAX_MANIFESTS) {
   const matchers = patterns.map(globToRegExp);
   const workspaces = treePaths
     .filter((path) => path.endsWith("package.json") && !path.includes("node_modules/"))
+    .filter((path) => !NOT_THE_PROJECT.test(path))
     .filter((path) => path !== "package.json" && matchers.some((m) => m.test(path)))
     .sort();
   return ["package.json", ...workspaces].slice(0, max);

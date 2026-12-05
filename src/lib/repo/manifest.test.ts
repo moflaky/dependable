@@ -48,10 +48,11 @@ describe("manifestPaths", () => {
     "packages/a/fixtures/package.json",
     "tools/deep/nested/package.json",
     "docs/package.json",
+    "examples/react/basic/package.json",
   ];
 
-  it("returns the root, then workspaces matched by glob", () => {
-    expect(manifestPaths(tree, ["./packages/*", "tools/**"])).toEqual([
+  it("returns the root, then workspaces matched by glob, skipping examples and fixtures", () => {
+    expect(manifestPaths(tree, ["./packages/*", "tools/**", "examples/*/*"])).toEqual([
       "package.json",
       "packages/a/package.json",
       "packages/b/package.json",
