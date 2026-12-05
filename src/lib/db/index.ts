@@ -9,17 +9,20 @@ import { MemoryStore, type ReportStore } from "./store";
  * - Local development without one: an embedded PGlite database in `.data/`, migrated on start.
  * - Production without one: memory only. The app still works, it just forgets between instances.
  */
-let storePromise: Promise<ReportStore> | undefined;
+/**
+ * Held on globalThis rather than in module scope: dev hot reloads and Next's separate
+ * render environments re-evaluate this module, and two PGlite instances writing the
+ * same folder corrupt it.
+ */
+const holder = globalThis as typeof globalThis & { __dependableStore?: Promise<ReportStore> };
 
 export function getStore(): Promise<ReportStore> {
-  storePromise ??= createStore().catch((error) => {
+  holder.__dependableStore ??= createStore().catch((error) => {
     console.error("[dependable] Database unavailable, caching in memory instead.", error);
     return new MemoryStore();
   });
-  return storePromise;
+  return holder.__dependableStore;
 }
-
-const LOCAL_DATA_DIR = ".data/pglite";
 
 async function createStore(): Promise<ReportStore> {
   const url = process.env.DATABASE_URL ?? process.env.NETLIFY_DATABASE_URL;
@@ -35,8 +38,10 @@ async function createStore(): Promise<ReportStore> {
     const { drizzle } = await import("drizzle-orm/pglite");
     const { migrate } = await import("drizzle-orm/pglite/migrator");
     const { mkdir } = await import("node:fs/promises");
-    await mkdir(LOCAL_DATA_DIR, { recursive: true });
-    const db = drizzle(new PGlite(LOCAL_DATA_DIR), { schema });
+    const { join } = await import("node:path");
+    const dataDir = join(process.cwd(), ".data", "pglite");
+    await mkdir(dataDir, { recursive: true });
+    const db = drizzle(new PGlite(dataDir), { schema });
     await migrate(db, { migrationsFolder: "./drizzle" });
     return new DrizzleStore(db);
   }
