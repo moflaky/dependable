@@ -7,3 +7,5 @@ export const comparePath = (names: string[]) => {
   for (const name of names) params.append("p", name);
   return `/compare?${params}`;
 };
+
+export const repoPath = (owner: string, repo: string) => `/repo/${owner}/${repo}`;
