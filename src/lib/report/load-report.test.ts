@@ -31,7 +31,7 @@ describe("loadReport", () => {
 
   it("fetches, evaluates, and stores on a miss", async () => {
     const result = await loadReport("demo", deps());
-    expect(result.status).toBe("ok");
+    expect(result.status === "ok" && result.report.evaluatedAt).toBe(NOW.toISOString());
     expect(await store.find("demo")).toMatchObject({ verdict: "healthy" });
     expect(await store.history("demo", 10)).toHaveLength(1);
   });

@@ -13,6 +13,8 @@ export interface PackageReport {
   signals: Signals;
   health: Health;
   fetchedAt: string;
+  /** The "now" the health rules ran against. The UI measures ages from it too. */
+  evaluatedAt: string;
   /** True when a refresh failed and we fell back to older stored data. */
   stale: boolean;
   history: Snapshot[];
@@ -80,6 +82,7 @@ export async function loadReport(input: string, deps: ReportDependencies): Promi
       // Recomputed on every read so rule changes apply to stored data immediately.
       health: evaluate(entry.signals, now),
       fetchedAt: entry.fetchedAt,
+      evaluatedAt: now.toISOString(),
       stale,
       history: await safely(() => store.history(name, HISTORY_DAYS), []),
     },
