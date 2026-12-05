@@ -37,7 +37,7 @@ export function ReportView({ report }: { report: PackageReport }) {
     <article className="flex flex-col gap-10">
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-3xl font-semibold tracking-tight break-all sm:text-4xl">
+          <h1 className="font-mono text-2xl font-semibold tracking-tight break-words sm:text-4xl">
             {npm.name}
           </h1>
           <VerdictBadge verdict={health.verdict} />
