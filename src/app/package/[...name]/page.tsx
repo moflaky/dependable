@@ -44,7 +44,7 @@ async function Report({ params }: { params: Props["params"] }) {
       return (
         <>
           <ReportView report={result.report} />
-          {result.report.stale === "pending" && <AutoRefresh seconds={10} />}
+          {result.report.stale === "pending" && <AutoRefresh pump seconds={10} />}
         </>
       );
     case "pending":
@@ -54,7 +54,7 @@ async function Report({ params }: { params: Props["params"] }) {
             Lots of packages are being checked right now, so {name} is in the queue. This page
             updates on its own when the report is ready, usually within a minute.
           </p>
-          <AutoRefresh />
+          <AutoRefresh pump seconds={2} />
         </Message>
       );
     case "not-found":

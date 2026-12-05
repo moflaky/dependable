@@ -8,6 +8,7 @@ import {
   chooseGitHubApi,
   FETCH_WINDOW_MS,
   FETCHES_PER_WINDOW,
+  PUMPS_PER_WINDOW,
   REPO_REPORTS_PER_WINDOW,
   windowStart,
   type Priority,
@@ -16,6 +17,7 @@ import {
 const LIMITS = {
   package: FETCHES_PER_WINDOW,
   repo: REPO_REPORTS_PER_WINDOW,
+  pump: PUMPS_PER_WINDOW,
 } as const;
 
 /** Which GitHub API work at this priority may use right now, or null to stay off GitHub. */

@@ -81,6 +81,7 @@ export function RepoReportView({ report }: { report: RepoReport }) {
 
 function Summary({ total, checked, flagged }: { total: number; checked: number; flagged: number }) {
   if (total === 0) return <>No npm dependencies to check.</>;
+  if (checked === 0) return <>Checking {total} dependencies…</>;
   if (flagged > 0) {
     return (
       <>
@@ -111,7 +112,7 @@ function Progress({ checked, total }: { checked: number; total: number }) {
       >
         <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
       </div>
-      <AutoRefresh seconds={4} />
+      <AutoRefresh pump seconds={1} />
     </div>
   );
 }

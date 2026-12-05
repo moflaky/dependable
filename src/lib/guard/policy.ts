@@ -15,6 +15,12 @@ export const FETCHES_PER_WINDOW = 30;
 export const REPO_REPORTS_PER_WINDOW = 5;
 
 /**
+ * Queue drains one visitor can request per window, from a page waiting on queued packages.
+ * About one every three seconds: enough to keep one open tab moving.
+ */
+export const PUMPS_PER_WINDOW = 200;
+
+/**
  * GitHub requests we always keep in reserve, per hourly budget. Background work (the queue,
  * pre-warming) stops well before people do, so a busy queue never blocks a visitor.
  */

@@ -54,7 +54,7 @@ async function Comparison({ searchParams }: { searchParams: Props["searchParams"
       {pending.length > 0 && (
         <p className="text-sm text-muted">
           Still checking {pending.join(", ")}. They&apos;ll appear here in a moment.
-          <AutoRefresh />
+          <AutoRefresh pump seconds={2} />
         </p>
       )}
 
