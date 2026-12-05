@@ -139,5 +139,10 @@ export const ALTERNATIVE_GROUPS: readonly AlternativeGroup[] = [
     packages: ["cheerio", "htmlparser2", "node-html-parser", "linkedom", "jsdom"],
   },
   { label: "CSV parsers", packages: ["papaparse", "csv-parse", "fast-csv", "d3-dsv"] },
+  {
+    label: "concurrency limiters",
+    packages: ["p-limit", "p-queue", "bottleneck", "async", "@henrygd/queue", "throat"],
+  },
+  { label: "auto-restart tools", packages: ["nodemon", "ts-node-dev", "node-dev"] },
   { label: "TypeScript runners", packages: ["tsx", "ts-node", "@swc-node/register"] },
 ];
