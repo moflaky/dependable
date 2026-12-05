@@ -88,4 +88,28 @@ export const METRICS = {
     label: "Known vulnerabilities",
     value: (r) => formatNumber(r.signals.advisories.length),
   },
+  versions: {
+    label: "Versions published",
+    value: (r) => formatNumber(r.signals.npm.versionCount),
+  },
+  firstPublished: {
+    label: "First published",
+    value: (r) => formatAge(r.signals.npm.createdAt, now(r)),
+  },
+  maintainers: {
+    label: "npm maintainers",
+    value: (r) => formatNumber(r.signals.npm.maintainerCount),
+  },
+  provenance: {
+    label: "Provenance",
+    value: (r) => (r.signals.npm.hasProvenance ? "Verified" : "None"),
+  },
 } satisfies Record<string, Metric>;
+
+/** Turns metrics into the props a StatGrid renders, evaluated against one report. */
+export const toStats = (metrics: Metric[], report: PackageReport) =>
+  metrics.map((metric) => ({
+    label: metric.label,
+    value: metric.value(report),
+    hint: metric.hint?.(report),
+  }));
