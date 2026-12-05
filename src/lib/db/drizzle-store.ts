@@ -32,12 +32,18 @@ export class DrizzleStore implements ReportStore {
 
   async history(name: string, limit: number): Promise<Snapshot[]> {
     const rows = await this.db
-      .select()
+      .select({
+        day: snapshots.day,
+        weeklyDownloads: snapshots.weeklyDownloads,
+        stars: snapshots.stars,
+        openIssues: snapshots.openIssues,
+        verdict: snapshots.verdict,
+      })
       .from(snapshots)
       .where(eq(snapshots.name, name))
       .orderBy(desc(snapshots.day))
       .limit(limit);
-    return rows.reverse().map(({ name: _name, ...snapshot }) => snapshot);
+    return rows.reverse();
   }
 
   async recent(limit: number) {
