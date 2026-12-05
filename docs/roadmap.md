@@ -2,33 +2,20 @@
 
 Ideas worth building next. Not commitments.
 
-## Repository health report
+## Shipped
 
-Paste a public GitHub repo URL and get one report on every dependency it uses.
+- **Repository health report** (`/repo/{owner}/{name}`): every npm dependency in a public
+  repository, workspaces included, with what needs attention first, curated swaps, and published
+  migration guides. Built on a refresh queue and per-visitor and GitHub-budget limits so it can't
+  exhaust the upstream APIs. See the README's rate-limit section.
 
-**Why it's different from Dependabot.** Dependabot answers "is there a newer version?" and "is this
-version vulnerable?". This answers "should you still be depending on this at all?": deprecated,
-abandoned, single-maintainer, or shrinking packages, and what to switch to.
+## Next
 
-**Shape of it**
-
-- `/repo/{owner}/{name}`: read `package.json` from the default branch (and workspace `package.json`
-  files in monorepos), split `dependencies` from `devDependencies`.
-- Run every package through the existing `getReport`. Reports are already cached per package in
-  Postgres, so popular dependencies cost nothing after the first repo that uses them.
-- Lead with what needs attention: packages rated _Think twice_, then _Use with care_, each with its
-  main concern. Healthy ones collapse into a count.
-- For each flagged package, suggest a replacement from `getSimilar`, linking to the existing
-  compare page.
-
-**Migration guides.** Where a project publishes a guide for switching (e.g. moment → dayjs or
-date-fns), link it next to the suggestion. Keep these as curated links on the alternative groups.
-Only link real, published guides; never generate one.
-
-**Things to work out first**
-
-- Rate limits: a repo with 80 dependencies means 80 reports on a cold cache. Needs a concurrency
-  cap (the `p-limit` pattern), streaming results in as they finish, and a GitHub token.
-- Lockfiles: `package.json` ranges are enough for a first version; resolving exact versions from
-  `pnpm-lock.yaml` / `package-lock.json` would make the vulnerability check exact.
-- Private repos are out of scope (no auth).
+- **Lockfiles.** `package.json` ranges are enough to judge a dependency, but resolving exact
+  versions from `pnpm-lock.yaml` / `package-lock.json` would make the vulnerability check exact
+  for the version a repository actually installs.
+- **More migration guides.** The list is small on purpose: every entry has to be a real guide
+  from the replacement's or the package's own maintainers.
+- **Transitive dependencies.** Reports cover what a repository declares, not what those packages
+  pull in. Worth it only if it can stay inside the same request budget.
+- **Private repositories** stay out of scope: they would need GitHub sign-in and per-user tokens.
