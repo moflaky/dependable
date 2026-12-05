@@ -11,15 +11,39 @@ export interface SearchHit {
   description: string | null;
 }
 
-interface SearchResponse {
-  objects: { package: { name: string; version: string; description?: string } }[];
+/** A search result with what similarity ranking needs on top of a hit. */
+export interface SearchCandidate {
+  name: string;
+  keywords: string[];
+  weeklyDownloads: number;
 }
 
-export function toSearchHits(response: SearchResponse): SearchHit[] {
-  return response.objects.map(({ package: pkg }) => ({
+interface SearchResponse {
+  objects: {
+    package: { name: string; version: string; description?: string; keywords?: string[] };
+    downloads?: { weekly?: number };
+  }[];
+}
+
+async function querySearch(text: string, size: number): Promise<SearchResponse["objects"]> {
+  const params = new URLSearchParams({ text: text.slice(0, 200), size: String(size) });
+  const response = await fetchJson<SearchResponse>(`${SEARCH_API}?${params}`);
+  return response.objects;
+}
+
+export function toSearchHits(objects: SearchResponse["objects"]): SearchHit[] {
+  return objects.map(({ package: pkg }) => ({
     name: pkg.name,
     version: pkg.version,
     description: pkg.description ?? null,
+  }));
+}
+
+export function toCandidates(objects: SearchResponse["objects"]): SearchCandidate[] {
+  return objects.map(({ package: pkg, downloads }) => ({
+    name: pkg.name,
+    keywords: (pkg.keywords ?? []).map((k) => k.trim().toLowerCase()),
+    weeklyDownloads: downloads?.weekly ?? 0,
   }));
 }
 
@@ -39,10 +63,14 @@ export function rankHits(hits: SearchHit[], query: string): SearchHit[] {
   return [...hits].sort((a, b) => tier(a.name) - tier(b.name)).slice(0, MAX_RESULTS);
 }
 
+/** Autocomplete for the search box. */
 export async function searchPackages(query: string): Promise<SearchHit[]> {
   const text = query.trim().slice(0, 100);
   if (!text) return [];
-  const params = new URLSearchParams({ text, size: String(CANDIDATES) });
-  const hits = toSearchHits(await fetchJson<SearchResponse>(`${SEARCH_API}?${params}`));
-  return rankHits(hits, text);
+  return rankHits(toSearchHits(await querySearch(text, CANDIDATES)), text);
+}
+
+/** Raw candidates for a structured query such as `keywords:date keywords:time`, in npm's order. */
+export async function searchCandidates(text: string): Promise<SearchCandidate[]> {
+  return toCandidates(await querySearch(text, CANDIDATES));
 }

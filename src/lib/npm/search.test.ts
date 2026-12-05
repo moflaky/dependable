@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankHits, type SearchHit } from "./search";
+import { rankHits, type SearchHit, toCandidates } from "./search";
 
 const hit = (name: string): SearchHit => ({ name, version: "1.0.0", description: null });
 const names = (hits: SearchHit[]) => hits.map((h) => h.name);
@@ -27,5 +27,22 @@ describe("rankHits", () => {
         "x",
       ),
     ).toHaveLength(8);
+  });
+});
+
+describe("toCandidates", () => {
+  it("keeps keywords and weekly downloads, defaulting when missing", () => {
+    expect(
+      toCandidates([
+        {
+          package: { name: "a", version: "1.0.0", keywords: [" Date ", "time"] },
+          downloads: { weekly: 10 },
+        },
+        { package: { name: "b", version: "1.0.0" } },
+      ]),
+    ).toEqual([
+      { name: "a", keywords: ["date", "time"], weeklyDownloads: 10 },
+      { name: "b", keywords: [], weeklyDownloads: 0 },
+    ]);
   });
 });
