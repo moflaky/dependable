@@ -110,7 +110,7 @@ export function SearchBox({
                 go(hit.name);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer px-4 py-2.5 ${i === active ? "bg-sunken" : ""}`}
+              className={`cursor-pointer px-4 py-2.5 ${i === active ? "bg-accent/10" : ""}`}
             >
               <div className="flex items-baseline justify-between gap-4">
                 <span className="truncate font-mono text-sm font-medium">{hit.name}</span>
