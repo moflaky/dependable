@@ -10,6 +10,8 @@ export interface Metric {
   label: string;
   value: (report: PackageReport) => string;
   hint?: (report: PackageReport) => string | undefined;
+  /** Words rather than a figure: rendered in the body font, not monospace. */
+  prose?: boolean;
 }
 
 const now = (report: PackageReport) => new Date(report.evaluatedAt);
@@ -87,6 +89,18 @@ export const METRICS = {
   vulnerabilities: {
     label: "Known vulnerabilities",
     value: (r) => formatNumber(r.signals.advisories.length),
+  },
+  topConcern: {
+    label: "Main concern",
+    prose: true,
+    value: (r) => {
+      const concerns = r.health.findings.filter((f) => f.tone === "bad" || f.tone === "warn");
+      return concerns[0]?.title ?? "None";
+    },
+    hint: (r) => {
+      const count = r.health.findings.filter((f) => f.tone === "bad" || f.tone === "warn").length;
+      return count > 1 ? `+${count - 1} more` : undefined;
+    },
   },
   versions: {
     label: "Versions published",
