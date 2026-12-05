@@ -4,6 +4,7 @@ import { type Packument, toNpmPackage } from "./registry";
 const packument: Packument = {
   name: "demo",
   description: "A demo package",
+  keywords: ["Schema", " validation ", "schema"],
   "dist-tags": { latest: "2.0.0" },
   time: {
     created: "2020-01-01T00:00:00.000Z",
@@ -31,6 +32,7 @@ describe("toNpmPackage", () => {
     expect(toNpmPackage(packument)).toEqual({
       name: "demo",
       description: "A demo package",
+      keywords: ["schema", "validation"],
       latestVersion: "2.0.0",
       license: "MIT",
       repository: "git+https://github.com/demo/demo.git",

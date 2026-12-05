@@ -10,6 +10,7 @@ export const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_
 const baseNpm: NpmPackage = {
   name: "demo",
   description: "Demo",
+  keywords: ["demo"],
   latestVersion: "1.2.3",
   license: "MIT",
   repository: "https://github.com/demo/demo",

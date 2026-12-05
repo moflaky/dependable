@@ -9,6 +9,7 @@ const MAX_RELEASES = 200;
 export interface Packument {
   name: string;
   description?: string;
+  keywords?: string[];
   "dist-tags"?: { latest?: string };
   time?: Record<string, string>;
   versions?: Record<string, VersionManifest>;
@@ -33,6 +34,8 @@ interface VersionManifest {
 export interface NpmPackage {
   name: string;
   description: string | null;
+  /** Lowercased author-supplied keywords. Used to find similar packages. */
+  keywords: string[];
   latestVersion: string;
   license: string | null;
   repository: string | null;
@@ -48,6 +51,15 @@ export interface NpmPackage {
   maintainerCount: number;
   hasProvenance: boolean;
   unpackedSize: number | null;
+}
+
+function normalizeKeywords(keywords: unknown): string[] {
+  if (!Array.isArray(keywords)) return [];
+  const clean = keywords
+    .filter((k): k is string => typeof k === "string")
+    .map((k) => k.trim().toLowerCase())
+    .filter(Boolean);
+  return [...new Set(clean)];
 }
 
 const isStable = (version: string) => !version.includes("-");
@@ -84,6 +96,7 @@ export function toNpmPackage(packument: Packument): NpmPackage | null {
   return {
     name: packument.name,
     description: packument.description ?? null,
+    keywords: normalizeKeywords(packument.keywords),
     latestVersion,
     license: licenseOf(latest, packument),
     repository: repositoryOf(latest.repository ?? packument.repository),
