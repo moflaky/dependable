@@ -1,7 +1,7 @@
 import { fetchGitHubRepo, type GitHubOptions } from "@/lib/github/client";
 import { parseGitHubRepo } from "@/lib/github/repo-url";
 import type { Signals } from "@/lib/health/types";
-import { fetchWeeklyDownloads } from "@/lib/npm/downloads";
+import { fetchWeeklyDownloads, type WeeklyDownloads } from "@/lib/npm/downloads";
 import { fetchNpmPackage, hasDefinitelyTyped } from "@/lib/npm/registry";
 import { fetchAdvisories } from "@/lib/osv/client";
 
@@ -10,6 +10,8 @@ export interface CollectOptions {
   now: Date;
   githubApi?: GitHubOptions["api"];
   onRateLimit?: GitHubOptions["onRateLimit"];
+  /** Where weekly downloads come from; a queue drain passes ones it fetched in bulk. */
+  downloads?: (name: string) => Promise<WeeklyDownloads>;
 }
 
 /**
@@ -21,14 +23,20 @@ export interface CollectOptions {
  */
 export async function collectSignals(
   name: string,
-  { githubToken, now, githubApi, onRateLimit }: CollectOptions,
+  {
+    githubToken,
+    now,
+    githubApi,
+    onRateLimit,
+    downloads: getDownloads = fetchWeeklyDownloads,
+  }: CollectOptions,
 ): Promise<Signals | null> {
   const npm = await fetchNpmPackage(name);
   if (!npm) return null;
 
   const repo = parseGitHubRepo(npm.repository);
   const [downloads, github, advisories, definitelyTyped] = await Promise.all([
-    fetchWeeklyDownloads(name),
+    getDownloads(name),
     repo ? fetchGitHubRepo(repo, { token: githubToken, now, api: githubApi, onRateLimit }) : null,
     fetchAdvisories(name, npm.latestVersion),
     npm.bundlesTypes ? false : hasDefinitelyTyped(name),

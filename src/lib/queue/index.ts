@@ -4,6 +4,12 @@ import { getStores } from "@/lib/db";
 import type { QueuePriority } from "@/lib/db/queue-store";
 import { QUEUE_PRIORITY } from "@/lib/db/queue-store";
 import { githubApiFor } from "@/lib/guard";
+import {
+  fetchWeeklyDownloads,
+  fetchWeeklyDownloadsBulk,
+  type WeeklyDownloads,
+} from "@/lib/npm/downloads";
+import { normalizePackageName } from "@/lib/npm/package-name";
 import { dependencies } from "@/lib/report/dependencies";
 import { FRESH_FOR_MS, loadReport } from "@/lib/report/load-report";
 import { ALTERNATIVE_GROUPS } from "@/lib/similar/groups";
@@ -15,6 +21,8 @@ const MAX_QUEUE = 5_000;
 /** Keep well inside a serverless function's time limit (10 s on Netlify's free plan). */
 export const DEADLINE_MS = 7_000;
 const PREWARM_BATCH = 40;
+/** Packages refreshed at once. Their downloads arrive in one bulk request per batch. */
+const CONCURRENCY = 8;
 const POPULAR = [...new Set(ALTERNATIVE_GROUPS.flatMap((group) => group.packages))];
 
 /**
@@ -50,14 +58,20 @@ export async function runQueueJob({
   const now = new Date();
   await guard.prune(new Date(now.getTime() - 86_400_000).toISOString()).catch(() => {});
 
+  let batchDownloads = new Map<string, WeeklyDownloads>();
+  const downloads = async (name: string) => batchDownloads.get(name) ?? fetchWeeklyDownloads(name);
+
   const summary = await drainQueue(
     {
       queue,
-      refresh: async (name) => loadReport(name, await dependencies("background")),
+      prepare: async (names) => {
+        batchDownloads = await fetchWeeklyDownloadsBulk(names.map(normalizePackageName));
+      },
+      refresh: async (name) => loadReport(name, await dependencies("background", { downloads })),
       canSpend: async () => (await githubApiFor("background")) !== null,
       clock: () => Date.now(),
     },
-    { deadlineMs },
+    { deadlineMs, concurrency: CONCURRENCY },
   );
 
   for (const name of summary.refreshed) {

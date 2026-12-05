@@ -65,4 +65,14 @@ describe("drainQueue", () => {
     const summary = await drainQueue(deps, { maxAttempts: 1 });
     expect(summary.dropped.sort()).toEqual(["boom", "ghost"]);
   });
+
+  it("prepares each batch before refreshing it", async () => {
+    await queue.enqueue(["a", "b", "c"], QUEUE_PRIORITY.repository, T);
+    const prepared: string[][] = [];
+    deps.prepare = async (names) => {
+      prepared.push(names);
+    };
+    await drainQueue(deps, { concurrency: 2 });
+    expect(prepared).toEqual([["a", "b"], ["c"]]);
+  });
 });

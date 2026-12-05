@@ -5,6 +5,8 @@ export interface DrainDependencies {
   queue: QueueStore;
   /** Refreshes one package from upstream. */
   refresh: (name: string) => Promise<ReportResult>;
+  /** Runs once per claimed batch before its refreshes, e.g. to fetch shared data in bulk. */
+  prepare?: (names: string[]) => Promise<void>;
   /** Checked before every batch: whether there is upstream budget to spend. */
   canSpend: () => Promise<boolean>;
   /** Milliseconds, for the deadline. */
@@ -33,7 +35,7 @@ export interface DrainSummary {
  * anything that fails goes back on the queue until it runs out of attempts.
  */
 export async function drainQueue(
-  { queue, refresh, canSpend, clock }: DrainDependencies,
+  { queue, refresh, prepare, canSpend, clock }: DrainDependencies,
   { concurrency = 4, deadlineMs = 8_000, maxAttempts = 3 }: DrainOptions = {},
 ): Promise<DrainSummary> {
   const summary: DrainSummary = { refreshed: [], dropped: [], retried: [], stoppedBy: "empty" };
@@ -56,6 +58,7 @@ export async function drainQueue(
     if (!(await canSpend())) return { ...summary, stoppedBy: "budget" };
     const batch = await queue.claim(concurrency);
     if (batch.length === 0) return summary;
+    await prepare?.(batch.map((item) => item.name)).catch(() => {});
     await Promise.all(batch.map(settle));
   }
 }
