@@ -1,13 +1,16 @@
 import "server-only";
 import { DrizzleGuardStore } from "./drizzle-guard-store";
+import { DrizzleQueueStore } from "./drizzle-queue-store";
 import { DrizzleStore, type Database } from "./drizzle-store";
 import { MemoryGuardStore, type GuardStore } from "./guard-store";
+import { MemoryQueueStore, type QueueStore } from "./queue-store";
 import * as schema from "./schema";
 import { MemoryStore, type ReportStore } from "./store";
 
 export interface Stores {
   reports: ReportStore;
   guard: GuardStore;
+  queue: QueueStore;
 }
 
 /**
@@ -31,11 +34,19 @@ export function getStores(): Promise<Stores> {
 }
 
 function memoryStores(): Stores {
-  return { reports: new MemoryStore(), guard: new MemoryGuardStore() };
+  return {
+    reports: new MemoryStore(),
+    guard: new MemoryGuardStore(),
+    queue: new MemoryQueueStore(),
+  };
 }
 
 function drizzleStores(db: Database): Stores {
-  return { reports: new DrizzleStore(db), guard: new DrizzleGuardStore(db) };
+  return {
+    reports: new DrizzleStore(db),
+    guard: new DrizzleGuardStore(db),
+    queue: new DrizzleQueueStore(db),
+  };
 }
 
 async function createStores(): Promise<Stores> {

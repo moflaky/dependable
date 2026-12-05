@@ -71,3 +71,19 @@ export const apiBudgets = pgTable("api_budgets", {
   remaining: integer("remaining").notNull(),
   resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
 });
+
+/**
+ * Packages waiting for a background refresh, one row per name however often it's asked for.
+ * Lower priority numbers go first: a visitor waiting on a page, then repository reports,
+ * then pre-warming.
+ */
+export const refreshQueue = pgTable(
+  "refresh_queue",
+  {
+    name: text("name").primaryKey(),
+    priority: integer("priority").notNull(),
+    enqueuedAt: timestamp("enqueued_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+  },
+  (table) => [index("refresh_queue_order_idx").on(table.priority, table.enqueuedAt)],
+);
