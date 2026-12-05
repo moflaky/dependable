@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import { Disclosure } from "@/components/disclosure";
+import { MigrationGuides } from "@/components/migration-guides";
 import { Section } from "@/components/section";
 import { formatAge, formatCompact } from "@/lib/format";
 import type { Finding, Tone } from "@/lib/health/types";
 import type { PackageReport } from "@/lib/report";
+import { guidesFor } from "@/lib/similar/guides";
 import { AdvisoryList } from "./advisory-list";
 import { Alternatives, CompareButton, CompareButtonFallback } from "./alternatives";
 import { FindingList } from "./finding-list";
@@ -107,6 +109,12 @@ export function ReportView({ report }: { report: PackageReport }) {
       <Suspense>
         <Alternatives name={npm.name} />
       </Suspense>
+
+      {guidesFor(npm.name).length > 0 && (
+        <Section title="Switching away">
+          <MigrationGuides guides={guidesFor(npm.name)} />
+        </Section>
+      )}
 
       <div className="flex flex-col gap-3">
         {strengths.length > 0 && (

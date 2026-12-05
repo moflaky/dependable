@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { MigrationGuides } from "@/components/migration-guides";
 import { VerdictBadge } from "@/components/report/verdict-badge";
 import { packagePath } from "@/lib/paths";
 import type { RepoPackage } from "@/lib/repo";
+import { guidesFor } from "@/lib/similar/guides";
 import { SwapSuggestion } from "./swap-suggestion";
 
 type Ready = Extract<RepoPackage, { state: "ready" }>;
@@ -25,6 +27,7 @@ export function AttentionList({ packages }: { packages: Ready[] }) {
     <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
       {packages.map((pkg, index) => {
         const [first, ...rest] = pkg.concerns;
+        const guides = guidesFor(pkg.name);
         return (
           <li
             key={pkg.name}
@@ -46,6 +49,11 @@ export function AttentionList({ packages }: { packages: Ready[] }) {
                   {first.title}
                   {rest.length > 0 && <span> · {rest.length} more</span>}
                 </p>
+              )}
+              {guides.length > 0 && (
+                <div className="mt-2">
+                  <MigrationGuides guides={guides} />
+                </div>
               )}
             </div>
             {index < SUGGESTED && (
