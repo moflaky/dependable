@@ -1,15 +1,23 @@
 import Link from "next/link";
-import { formatAge, formatBytes, formatCompact, formatNumber } from "@/lib/format";
-import { lastWeek } from "@/lib/health/rules";
+import { formatAge } from "@/lib/format";
 import type { Finding, Tone } from "@/lib/health/types";
 import { comparePath } from "@/lib/paths";
 import type { PackageReport } from "@/lib/report";
 import { AdvisoryList } from "./advisory-list";
 import { FindingList } from "./finding-list";
+import { type Metric, METRICS } from "./metrics";
 import { Sparkline } from "./sparkline";
 import { type StatProps, StatGrid } from "./stat";
 import { VERDICTS } from "./tone";
 import { VerdictBadge } from "./verdict-badge";
+
+const HEADLINE: Metric[] = [
+  METRICS.downloads,
+  METRICS.lastRelease,
+  METRICS.stars,
+  METRICS.openIssues,
+  METRICS.size,
+];
 
 const byTone = (findings: Finding[], tones: Tone[]) =>
   findings.filter((finding) => tones.includes(finding.tone));
@@ -19,25 +27,11 @@ export function ReportView({ report }: { report: PackageReport }) {
   const { npm, github } = signals;
   const now = new Date(report.evaluatedAt);
 
-  const stats: StatProps[] = [
-    { label: "Weekly downloads", value: formatCompact(lastWeek(signals.downloads)) },
-    {
-      label: "Last release",
-      value: formatAge(npm.latestPublishedAt, now),
-      hint: `v${npm.latestVersion}`,
-    },
-    { label: "GitHub stars", value: github ? formatCompact(github.stars) : "—" },
-    {
-      label: "Open issues",
-      value: github ? formatNumber(github.openIssues) : "—",
-      hint: github?.issuesOpened90d == null ? "incl. pull requests" : undefined,
-    },
-    {
-      label: "Unpacked size",
-      value: npm.unpackedSize ? formatBytes(npm.unpackedSize) : "—",
-      hint: `${npm.dependencyCount} ${npm.dependencyCount === 1 ? "dependency" : "dependencies"}`,
-    },
-  ];
+  const stats: StatProps[] = HEADLINE.map((metric) => ({
+    label: metric.label,
+    value: metric.value(report),
+    hint: metric.hint?.(report),
+  }));
 
   return (
     <article className="flex flex-col gap-10">

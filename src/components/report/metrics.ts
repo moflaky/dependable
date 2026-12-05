@@ -1,0 +1,65 @@
+import { formatAge, formatBytes, formatCompact, formatNumber } from "@/lib/format";
+import { lastWeek } from "@/lib/health/rules";
+import type { PackageReport } from "@/lib/report";
+
+/**
+ * Headline numbers about a package, defined once. The report page shows them
+ * as a stat grid; the compare page shows them as table rows.
+ */
+export interface Metric {
+  label: string;
+  value: (report: PackageReport) => string;
+  hint?: (report: PackageReport) => string | undefined;
+}
+
+const now = (report: PackageReport) => new Date(report.evaluatedAt);
+const dash = "—";
+
+export const METRICS = {
+  downloads: {
+    label: "Weekly downloads",
+    value: (r) => formatCompact(lastWeek(r.signals.downloads)),
+  },
+  lastRelease: {
+    label: "Last release",
+    value: (r) => formatAge(r.signals.npm.latestPublishedAt, now(r)),
+    hint: (r) => `v${r.signals.npm.latestVersion}`,
+  },
+  stars: {
+    label: "GitHub stars",
+    value: (r) => (r.signals.github ? formatCompact(r.signals.github.stars) : dash),
+  },
+  openIssues: {
+    label: "Open issues",
+    value: (r) => (r.signals.github ? formatNumber(r.signals.github.openIssues) : dash),
+    hint: (r) =>
+      r.signals.github && r.signals.github.issuesOpened90d === null
+        ? "incl. pull requests"
+        : undefined,
+  },
+  size: {
+    label: "Unpacked size",
+    value: (r) => (r.signals.npm.unpackedSize ? formatBytes(r.signals.npm.unpackedSize) : dash),
+    hint: (r) => {
+      const count = r.signals.npm.dependencyCount;
+      return `${count} ${count === 1 ? "dependency" : "dependencies"}`;
+    },
+  },
+  dependencies: {
+    label: "Dependencies",
+    value: (r) => formatNumber(r.signals.npm.dependencyCount),
+  },
+  license: {
+    label: "License",
+    value: (r) => r.signals.npm.license ?? "None",
+  },
+  types: {
+    label: "TypeScript",
+    value: (r) =>
+      r.signals.npm.bundlesTypes ? "Bundled" : r.signals.definitelyTyped ? "@types" : "None",
+  },
+  vulnerabilities: {
+    label: "Known vulnerabilities",
+    value: (r) => formatNumber(r.signals.advisories.length),
+  },
+} satisfies Record<string, Metric>;
