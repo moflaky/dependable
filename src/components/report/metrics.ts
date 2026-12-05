@@ -1,4 +1,4 @@
-import { formatAge, formatBytes, formatCompact, formatNumber } from "@/lib/format";
+import { formatAge, formatBytes, formatCompact, formatNumber, formatPercent } from "@/lib/format";
 import { lastWeek } from "@/lib/health/rules";
 import type { PackageReport } from "@/lib/report";
 
@@ -14,6 +14,10 @@ export interface Metric {
 
 const now = (report: PackageReport) => new Date(report.evaluatedAt);
 const dash = "—";
+
+/** GitHub-only signals are null without a token; show a dash rather than a misleading zero. */
+const orDash = (value: number | null | undefined, format: (n: number) => string) =>
+  value == null ? dash : format(value);
 
 export const METRICS = {
   downloads: {
@@ -36,6 +40,28 @@ export const METRICS = {
       r.signals.github && r.signals.github.issuesOpened90d === null
         ? "incl. pull requests"
         : undefined,
+  },
+  commits: {
+    label: "Commits",
+    value: (r) => orDash(r.signals.github?.commitsLastYear, formatNumber),
+    hint: () => "past year",
+  },
+  issueFlow: {
+    label: "Issues closed",
+    value: (r) => {
+      const github = r.signals.github;
+      if (github?.issuesOpened90d == null || github.issuesClosed90d == null) return dash;
+      return `${formatNumber(github.issuesClosed90d)} / ${formatNumber(github.issuesOpened90d)}`;
+    },
+    hint: () => "closed / opened, 90 days",
+  },
+  contributors: {
+    label: "Contributors",
+    value: (r) => orDash(r.signals.github?.recentAuthors, formatNumber),
+    hint: (r) => {
+      const share = r.signals.github?.topAuthorShare;
+      return share == null ? "recent commits" : `top one wrote ${formatPercent(share)}`;
+    },
   },
   size: {
     label: "Unpacked size",
