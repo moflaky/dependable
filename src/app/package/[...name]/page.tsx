@@ -5,6 +5,7 @@ import { Message } from "@/components/message";
 import { ReportSkeleton } from "@/components/report/report-skeleton";
 import { ReportView } from "@/components/report/report-view";
 import { SearchBox } from "@/components/search/search-box";
+import { normalizePackageName } from "@/lib/npm/package-name";
 import { getReport } from "@/lib/report";
 
 type Props = PageProps<"/package/[...name]">;
@@ -12,7 +13,7 @@ type Props = PageProps<"/package/[...name]">;
 /** `/package/@scope/name` arrives as ["@scope", "name"], possibly percent-encoded. */
 async function packageName(params: Props["params"]) {
   const { name } = await params;
-  return decodeURIComponent(name.join("/"));
+  return normalizePackageName(decodeURIComponent(name.join("/")));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
