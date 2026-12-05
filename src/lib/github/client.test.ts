@@ -24,6 +24,7 @@ describe("authorShares", () => {
 });
 
 describe("fromGraphQL", () => {
+  const now = new Date("2026-12-05T00:00:00Z");
   const response: GraphQLResponse = {
     data: {
       repository: {
@@ -33,17 +34,28 @@ describe("fromGraphQL", () => {
         isArchived: false,
         pushedAt: "2026-11-01T00:00:00Z",
         issues: { totalCount: 4 },
+        recentIssues: {
+          nodes: [
+            { createdAt: "2026-12-01T00:00:00Z" },
+            { createdAt: "2026-10-01T00:00:00Z" },
+            { createdAt: "2026-01-01T00:00:00Z" },
+          ],
+        },
+        recentlyClosed: {
+          nodes: [
+            { closedAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z" },
+            { closedAt: "2025-01-01T00:00:00Z", updatedAt: "2026-11-10T00:00:00Z" },
+          ],
+        },
         defaultBranchRef: {
           target: { history: { totalCount: 120, nodes: [{ author: author("a") }] } },
         },
       },
-      opened: { issueCount: 8 },
-      closed: { issueCount: 6 },
     },
   };
 
   it("maps every signal", () => {
-    expect(fromGraphQL(response)).toEqual({
+    expect(fromGraphQL(response, now)).toEqual({
       fullName: "o/r",
       url: "https://github.com/o/r",
       stars: 10,
@@ -51,15 +63,15 @@ describe("fromGraphQL", () => {
       pushedAt: "2026-11-01T00:00:00Z",
       openIssues: 4,
       commitsLastYear: 120,
-      issuesOpened90d: 8,
-      issuesClosed90d: 6,
+      issuesOpened90d: 2,
+      issuesClosed90d: 1,
       recentAuthors: 1,
       topAuthorShare: 1,
     });
   });
 
   it("returns null for a missing repository", () => {
-    expect(fromGraphQL({ data: { ...response.data!, repository: null } })).toBeNull();
+    expect(fromGraphQL({ data: { repository: null } }, now)).toBeNull();
   });
 });
 

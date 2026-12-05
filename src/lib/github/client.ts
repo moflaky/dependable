@@ -1,9 +1,9 @@
 import { fetchJsonOrNull } from "@/lib/http";
+import { countInWindow, PAGE_SIZE } from "./issue-window";
 import type { GitHubRepoRef } from "./repo-url";
 
 const API = "https://api.github.com";
 const DAY_MS = 86_400_000;
-const ACTIVITY_WINDOW_DAYS = 90;
 
 /** Repository signals. Fields that need GraphQL (and so a token) are null without one. */
 export interface GitHubRepo {
@@ -25,13 +25,7 @@ export interface GitHubRepo {
 // ── GraphQL (token present) ──────────────────────────────────────────────────
 
 const QUERY = /* GraphQL */ `
-  query Repo(
-    $owner: String!
-    $name: String!
-    $since: GitTimestamp!
-    $opened: String!
-    $closed: String!
-  ) {
+  query Repo($owner: String!, $name: String!, $since: GitTimestamp!) {
     repository(owner: $owner, name: $name) {
       nameWithOwner
       url
@@ -40,6 +34,21 @@ const QUERY = /* GraphQL */ `
       pushedAt
       issues(states: OPEN) {
         totalCount
+      }
+      recentIssues: issues(first: ${PAGE_SIZE}, orderBy: { field: CREATED_AT, direction: DESC }) {
+        nodes {
+          createdAt
+        }
+      }
+      recentlyClosed: issues(
+        first: ${PAGE_SIZE}
+        states: CLOSED
+        orderBy: { field: UPDATED_AT, direction: DESC }
+      ) {
+        nodes {
+          closedAt
+          updatedAt
+        }
       }
       defaultBranchRef {
         target {
@@ -60,12 +69,6 @@ const QUERY = /* GraphQL */ `
         }
       }
     }
-    opened: search(query: $opened, type: ISSUE) {
-      issueCount
-    }
-    closed: search(query: $closed, type: ISSUE) {
-      issueCount
-    }
   }
 `;
 
@@ -84,12 +87,12 @@ export interface GraphQLResponse {
       isArchived: boolean;
       pushedAt: string;
       issues: { totalCount: number };
+      recentIssues: { nodes: { createdAt: string }[] };
+      recentlyClosed: { nodes: { closedAt: string | null; updatedAt: string }[] };
       defaultBranchRef: {
         target: { history?: { totalCount: number; nodes: { author: CommitAuthor | null }[] } };
       } | null;
     } | null;
-    opened: { issueCount: number };
-    closed: { issueCount: number };
   };
 }
 
@@ -111,9 +114,11 @@ export function authorShares(authors: (CommitAuthor | null)[]): {
   return { recentAuthors: counts.size, topAuthorShare: total === 0 ? null : top / total };
 }
 
-export function fromGraphQL(response: GraphQLResponse): GitHubRepo | null {
+export function fromGraphQL(response: GraphQLResponse, now: Date): GitHubRepo | null {
   const repo = response.data?.repository;
-  if (!repo || !response.data) return null;
+  if (!repo) return null;
+  const created = repo.recentIssues.nodes.map((n) => n.createdAt);
+  const closed = repo.recentlyClosed.nodes;
   const history = repo.defaultBranchRef?.target.history;
 
   return {
@@ -124,8 +129,12 @@ export function fromGraphQL(response: GraphQLResponse): GitHubRepo | null {
     pushedAt: repo.pushedAt,
     openIssues: repo.issues.totalCount,
     commitsLastYear: history?.totalCount ?? null,
-    issuesOpened90d: response.data.opened.issueCount,
-    issuesClosed90d: response.data.closed.issueCount,
+    issuesOpened90d: countInWindow(created, created, now).count,
+    issuesClosed90d: countInWindow(
+      closed.map((n) => n.closedAt),
+      closed.map((n) => n.updatedAt),
+      now,
+    ).count,
     ...(history
       ? authorShares(history.nodes.map((n) => n.author))
       : { recentAuthors: null, topAuthorShare: null }),
@@ -133,10 +142,6 @@ export function fromGraphQL(response: GraphQLResponse): GitHubRepo | null {
 }
 
 async function fetchViaGraphQL(ref: GitHubRepoRef, token: string, now: Date) {
-  const day = (daysAgo: number) =>
-    new Date(now.getTime() - daysAgo * DAY_MS).toISOString().slice(0, 10);
-  const slug = `repo:${ref.owner}/${ref.repo} is:issue`;
-
   const response = await fetchJsonOrNull<GraphQLResponse>(`${API}/graphql`, {
     method: "POST",
     headers: { authorization: `bearer ${token}` },
@@ -146,12 +151,10 @@ async function fetchViaGraphQL(ref: GitHubRepoRef, token: string, now: Date) {
         owner: ref.owner,
         name: ref.repo,
         since: new Date(now.getTime() - 365 * DAY_MS).toISOString(),
-        opened: `${slug} created:>=${day(ACTIVITY_WINDOW_DAYS)}`,
-        closed: `${slug} closed:>=${day(ACTIVITY_WINDOW_DAYS)}`,
       },
     },
   });
-  return response ? fromGraphQL(response) : null;
+  return response ? fromGraphQL(response, now) : null;
 }
 
 // ── REST (no token: 60 requests/hour, fewer signals) ─────────────────────────
