@@ -9,9 +9,10 @@ export function ReportSkeleton() {
         <div className={`${block} h-10 w-64`} />
         <div className={`${block} h-6 w-full max-w-xl`} />
         <div className={`${block} h-5 w-80`} />
+        <div className={`${block} h-10 w-56 rounded-lg`} />
       </div>
       <div className={STAT_GRID}>
-        {Array.from({ length: 8 }, (_, i) => (
+        {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className={`${block} h-14`} />
         ))}
       </div>

@@ -1,26 +1,44 @@
-import Link from "next/link";
-import { formatAge } from "@/lib/format";
+import { Suspense } from "react";
+import { Disclosure } from "@/components/disclosure";
+import { Section } from "@/components/section";
+import { formatAge, formatCompact } from "@/lib/format";
 import type { Finding, Tone } from "@/lib/health/types";
-import { comparePath } from "@/lib/paths";
 import type { PackageReport } from "@/lib/report";
 import { AdvisoryList } from "./advisory-list";
+import { Alternatives, CompareButton, CompareButtonFallback } from "./alternatives";
 import { FindingList } from "./finding-list";
-import { type Metric, METRICS } from "./metrics";
+import { type Metric, METRICS, toStats } from "./metrics";
 import { Sparkline } from "./sparkline";
-import { type StatProps, StatGrid } from "./stat";
+import { StatGrid } from "./stat";
 import { VERDICTS } from "./tone";
 import { VerdictBadge } from "./verdict-badge";
 
-/** Two rows: adoption and footprint, then activity on the repository. */
-const HEADLINE: Metric[] = [
-  METRICS.downloads,
-  METRICS.lastRelease,
+/**
+ * Ordered by what someone deciding whether to install needs, in turn:
+ *   1. the answer and the one action (compare),
+ *   2. anything wrong with it,
+ *   3. four numbers that sum up health, and the usage trend,
+ *   4. alternatives,
+ *   5. everything else, collapsed.
+ */
+const KEY_STATS: Metric[] = [METRICS.downloads, METRICS.lastRelease, METRICS.commits, METRICS.size];
+
+const REPOSITORY_STATS: Metric[] = [
   METRICS.stars,
-  METRICS.size,
-  METRICS.commits,
   METRICS.issueFlow,
   METRICS.openIssues,
   METRICS.contributors,
+];
+
+const PACKAGE_STATS: Metric[] = [
+  METRICS.license,
+  METRICS.types,
+  METRICS.dependencies,
+  METRICS.versions,
+  METRICS.firstPublished,
+  METRICS.maintainers,
+  METRICS.provenance,
+  METRICS.vulnerabilities,
 ];
 
 const byTone = (findings: Finding[], tones: Tone[]) =>
@@ -30,12 +48,9 @@ export function ReportView({ report }: { report: PackageReport }) {
   const { signals, health } = report;
   const { npm, github } = signals;
   const now = new Date(report.evaluatedAt);
-
-  const stats: StatProps[] = HEADLINE.map((metric) => ({
-    label: metric.label,
-    value: metric.value(report),
-    hint: metric.hint?.(report),
-  }));
+  const concerns = byTone(health.findings, ["bad", "warn"]);
+  const strengths = byTone(health.findings, ["good"]);
+  const notes = byTone(health.findings, ["neutral"]);
 
   return (
     <article className="flex flex-col gap-10">
@@ -48,7 +63,12 @@ export function ReportView({ report }: { report: PackageReport }) {
         </div>
         {npm.description && <p className="max-w-2xl text-lg text-pretty">{npm.description}</p>}
         <p className="max-w-2xl text-muted">{VERDICTS[health.verdict].summary}</p>
-        <ExternalLinks report={report} />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
+          <Suspense fallback={<CompareButtonFallback name={npm.name} />}>
+            <CompareButton name={npm.name} />
+          </Suspense>
+          <ExternalLinks report={report} />
+        </div>
       </header>
 
       {report.stale && (
@@ -58,22 +78,58 @@ export function ReportView({ report }: { report: PackageReport }) {
         </p>
       )}
 
-      <StatGrid stats={stats} />
-
-      {signals.downloads.length > 1 && (
-        <figure className="flex flex-col gap-2">
-          <Sparkline values={signals.downloads} label={`Weekly downloads of ${npm.name}`} />
-          <figcaption className="text-xs text-muted">
-            Weekly downloads over the last year
-          </figcaption>
-        </figure>
+      {concerns.length > 0 && (
+        <Section title="Concerns">
+          <FindingList findings={concerns} />
+        </Section>
       )}
 
-      <div className="flex flex-col gap-8">
-        <FindingList title="Concerns" findings={byTone(health.findings, ["bad", "warn"])} />
-        <AdvisoryList advisories={signals.advisories} version={npm.latestVersion} />
-        <FindingList title="In its favour" findings={byTone(health.findings, ["good"])} />
-        <FindingList title="Worth knowing" findings={byTone(health.findings, ["neutral"])} />
+      {signals.advisories.length > 0 && (
+        <Section title={`Known vulnerabilities in v${npm.latestVersion}`}>
+          <AdvisoryList advisories={signals.advisories} />
+        </Section>
+      )}
+
+      <div className="flex flex-col gap-6">
+        <StatGrid stats={toStats(KEY_STATS, report)} />
+        {signals.downloads.length > 1 && (
+          <figure className="flex flex-col gap-2">
+            <Sparkline values={signals.downloads} label={`Weekly downloads of ${npm.name}`} />
+            <figcaption className="text-xs text-muted">
+              Weekly downloads over the last year
+            </figcaption>
+          </figure>
+        )}
+      </div>
+
+      <Suspense>
+        <Alternatives name={npm.name} />
+      </Suspense>
+
+      <div className="flex flex-col gap-3">
+        {strengths.length > 0 && (
+          <Disclosure title="In its favour" meta={plural(strengths.length, "strength")}>
+            <FindingList findings={strengths} framed={false} />
+          </Disclosure>
+        )}
+        {notes.length > 0 && (
+          <Disclosure title="Worth knowing" meta={plural(notes.length, "note")}>
+            <FindingList findings={notes} framed={false} />
+          </Disclosure>
+        )}
+        <Disclosure
+          title="Repository activity"
+          meta={github ? `${formatCompact(github.stars)} stars` : "No GitHub repository"}
+        >
+          <div className="p-4">
+            <StatGrid stats={toStats(REPOSITORY_STATS, report)} />
+          </div>
+        </Disclosure>
+        <Disclosure title="Package details" meta={npm.license ?? "No license"}>
+          <div className="p-4">
+            <StatGrid stats={toStats(PACKAGE_STATS, report)} />
+          </div>
+        </Disclosure>
       </div>
 
       <footer className="flex flex-col gap-1 border-t border-line pt-5 text-sm text-muted">
@@ -89,6 +145,8 @@ export function ReportView({ report }: { report: PackageReport }) {
   );
 }
 
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
 function ExternalLinks({ report }: { report: PackageReport }) {
   const { npm, github } = report.signals;
   const links = [
@@ -99,15 +157,12 @@ function ExternalLinks({ report }: { report: PackageReport }) {
   ].filter((link): link is { label: string; href: string } => Boolean(link));
 
   return (
-    <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+    <nav aria-label="External links" className="flex flex-wrap items-center gap-x-4 text-sm">
       {links.map((link) => (
-        <a key={link.label} href={link.href} className="text-accent hover:underline">
+        <a key={link.label} href={link.href} className="text-muted hover:text-ink">
           {link.label} ↗
         </a>
       ))}
-      <Link href={comparePath([npm.name])} className="text-accent hover:underline">
-        Compare with another package →
-      </Link>
     </nav>
   );
 }
