@@ -67,4 +67,20 @@ describe.each([
     await store.save(entry("c", "2026-12-02T00:00:00.000Z"), snapshot("2026-12-02"));
     expect((await store.recent(2)).map((r) => r.name)).toEqual(["b", "c"]);
   });
+
+  it("finds many packages at once, skipping unknown ones", async () => {
+    await store.save(entry("a", "2026-12-01T00:00:00.000Z"), snapshot("2026-12-01"));
+    await store.save(entry("b", "2026-12-01T00:00:00.000Z"), snapshot("2026-12-01"));
+    const found = await store.findMany(["a", "b", "missing"]);
+    expect(found.map((p) => p.name).sort()).toEqual(["a", "b"]);
+    expect(await store.findMany([])).toEqual([]);
+  });
+
+  it("lists the stalest packages before a cutoff, oldest first", async () => {
+    await store.save(entry("new", "2026-12-03T00:00:00.000Z"), snapshot("2026-12-03"));
+    await store.save(entry("old", "2026-12-01T00:00:00.000Z"), snapshot("2026-12-01"));
+    await store.save(entry("mid", "2026-12-02T00:00:00.000Z"), snapshot("2026-12-02"));
+    expect(await store.stalest("2026-12-03T00:00:00.000Z", 5)).toEqual(["old", "mid"]);
+    expect(await store.stalest("2026-12-03T00:00:00.000Z", 1)).toEqual(["old"]);
+  });
 });

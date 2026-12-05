@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray, lt } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
 import type { ReportStore, Snapshot, StoredPackage } from "./store";
@@ -14,6 +14,12 @@ export class DrizzleStore implements ReportStore {
   async find(name: string): Promise<StoredPackage | null> {
     const [row] = await this.db.select().from(packages).where(eq(packages.name, name)).limit(1);
     return row ? { ...row, fetchedAt: row.fetchedAt.toISOString() } : null;
+  }
+
+  async findMany(names: string[]): Promise<StoredPackage[]> {
+    if (names.length === 0) return [];
+    const rows = await this.db.select().from(packages).where(inArray(packages.name, names));
+    return rows.map((row) => ({ ...row, fetchedAt: row.fetchedAt.toISOString() }));
   }
 
   async save(entry: StoredPackage, snapshot: Snapshot): Promise<void> {
@@ -53,5 +59,15 @@ export class DrizzleStore implements ReportStore {
       .orderBy(desc(packages.fetchedAt), asc(packages.name))
       .limit(limit);
     return rows.map((row) => ({ ...row, fetchedAt: row.fetchedAt.toISOString() }));
+  }
+
+  async stalest(before: string, limit: number): Promise<string[]> {
+    const rows = await this.db
+      .select({ name: packages.name })
+      .from(packages)
+      .where(lt(packages.fetchedAt, new Date(before)))
+      .orderBy(asc(packages.fetchedAt))
+      .limit(limit);
+    return rows.map((row) => row.name);
   }
 }

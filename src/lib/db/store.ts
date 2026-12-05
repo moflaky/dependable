@@ -28,11 +28,15 @@ export interface RecentCheck {
 
 export interface ReportStore {
   find(name: string): Promise<StoredPackage | null>;
+  /** Every stored package among `names`, in no particular order. */
+  findMany(names: string[]): Promise<StoredPackage[]>;
   /** Upserts the package and that day's snapshot. */
   save(entry: StoredPackage, snapshot: Snapshot): Promise<void>;
   /** Snapshots oldest first, at most `limit` of the latest. */
   history(name: string, limit: number): Promise<Snapshot[]>;
   recent(limit: number): Promise<RecentCheck[]>;
+  /** Names of packages fetched before `before`, oldest first: candidates for a refresh. */
+  stalest(before: string, limit: number): Promise<string[]>;
 }
 
 /** Process-local store: the test double, and the fallback when no database is configured. */
@@ -42,6 +46,10 @@ export class MemoryStore implements ReportStore {
 
   async find(name: string) {
     return this.packages.get(name) ?? null;
+  }
+
+  async findMany(names: string[]) {
+    return names.flatMap((name) => this.packages.get(name) ?? []);
   }
 
   async save(entry: StoredPackage, snapshot: Snapshot) {
@@ -61,5 +69,13 @@ export class MemoryStore implements ReportStore {
       .sort((a, b) => b.fetchedAt.localeCompare(a.fetchedAt))
       .slice(0, limit)
       .map(({ name, verdict, fetchedAt }) => ({ name, verdict, fetchedAt }));
+  }
+
+  async stalest(before: string, limit: number) {
+    return [...this.packages.values()]
+      .filter((entry) => entry.fetchedAt < before)
+      .sort((a, b) => a.fetchedAt.localeCompare(b.fetchedAt))
+      .slice(0, limit)
+      .map((entry) => entry.name);
   }
 }
