@@ -15,8 +15,11 @@ export interface PackageReport {
   fetchedAt: string;
   /** The "now" the health rules ran against. The UI measures ages from it too. */
   evaluatedAt: string;
-  /** True when a refresh failed and we fell back to older stored data. */
-  stale: boolean;
+  /**
+   * Why older stored data is being shown, if it is: the sources didn't answer
+   * (`unreachable`), or refreshing was deferred to the queue (`pending`).
+   */
+  stale: false | "unreachable" | "pending";
   history: Snapshot[];
 }
 
@@ -24,7 +27,24 @@ export type ReportResult =
   | { status: "ok"; report: PackageReport }
   | { status: "invalid-name" }
   | { status: "not-found" }
-  | { status: "unavailable" };
+  | { status: "unavailable" }
+  /** Nothing stored and fetching was deferred: the package is waiting in the refresh queue. */
+  | { status: "pending" };
+
+export interface LoadOptions {
+  /**
+   * Whether this call may go upstream. When false, only stored data is served, so
+   * callers can decide who gets to spend upstream requests before they're spent.
+   */
+  refresh?: boolean;
+}
+
+/** True when a result is missing or out of date because fetching was deferred. */
+export function needsRefresh(result: ReportResult): boolean {
+  return (
+    result.status === "pending" || (result.status === "ok" && result.report.stale === "pending")
+  );
+}
 
 export interface ReportDependencies {
   store: ReportStore;
@@ -66,7 +86,11 @@ async function safely<T>(operation: () => Promise<T>, fallback: T): Promise<T> {
  * fresh stored data is served as-is; otherwise we refetch, and if that fails
  * we serve the last good copy marked stale rather than an error page.
  */
-export async function loadReport(input: string, deps: ReportDependencies): Promise<ReportResult> {
+export async function loadReport(
+  input: string,
+  deps: ReportDependencies,
+  { refresh = true }: LoadOptions = {},
+): Promise<ReportResult> {
   const name = normalizePackageName(input);
   if (!isValidPackageName(name)) return { status: "invalid-name" };
 
@@ -74,7 +98,10 @@ export async function loadReport(input: string, deps: ReportDependencies): Promi
   const now = deps.now();
   const stored = await safely(() => store.find(name), null);
 
-  const build = async (entry: StoredPackage, stale: boolean): Promise<ReportResult> => ({
+  const build = async (
+    entry: StoredPackage,
+    stale: PackageReport["stale"],
+  ): Promise<ReportResult> => ({
     status: "ok",
     report: {
       name: entry.name,
@@ -92,6 +119,8 @@ export async function loadReport(input: string, deps: ReportDependencies): Promi
     return build(stored, false);
   }
 
+  if (!refresh) return stored ? build(stored, "pending") : { status: "pending" };
+
   try {
     const signals = await collectOnce(name, deps.collect);
     if (!signals) return { status: "not-found" };
@@ -102,6 +131,6 @@ export async function loadReport(input: string, deps: ReportDependencies): Promi
     return build(entry, false);
   } catch (error) {
     console.error(`[dependable] refresh failed for ${name}`, error);
-    return stored ? build(stored, true) : { status: "unavailable" };
+    return stored ? build(stored, "unreachable") : { status: "unavailable" };
   }
 }

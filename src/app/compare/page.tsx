@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { ComparisonTable } from "@/components/compare/comparison-table";
 import { Suggestions } from "@/components/compare/suggestions";
 import { Container } from "@/components/container";
 import { SearchBox } from "@/components/search/search-box";
 import { normalizePackageName } from "@/lib/npm/package-name";
-import { getReport } from "@/lib/report";
+import { resolveReport } from "@/lib/report";
 
 export const metadata: Metadata = {
   title: "Compare packages",
@@ -40,14 +41,22 @@ async function selectedNames(searchParams: Props["searchParams"]) {
 
 async function Comparison({ searchParams }: { searchParams: Props["searchParams"] }) {
   const names = await selectedNames(searchParams);
-  const results = await Promise.all(names.map((name) => getReport(name)));
+  const results = await Promise.all(names.map((name) => resolveReport(name)));
   const reports = results.flatMap((r) => (r.status === "ok" ? [r.report] : []));
-  const missing = names.filter((_, i) => results[i].status !== "ok");
+  const pending = names.filter((_, i) => results[i].status === "pending");
+  const missing = names.filter((_, i) => !["ok", "pending"].includes(results[i].status));
   const canAdd = names.length < MAX_PACKAGES;
 
   return (
     <div className="flex flex-col gap-8">
       {reports.length > 0 && <ComparisonTable reports={reports} names={names} />}
+
+      {pending.length > 0 && (
+        <p className="text-sm text-muted">
+          Still checking {pending.join(", ")}. They&apos;ll appear here in a moment.
+          <AutoRefresh />
+        </p>
+      )}
 
       {missing.length > 0 && (
         <p className="text-sm text-muted">

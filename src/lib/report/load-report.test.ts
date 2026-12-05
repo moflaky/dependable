@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryStore } from "@/lib/db/store";
 import { NOW, signals } from "@/lib/health/fixtures";
 import type { Signals } from "@/lib/health/types";
-import { FRESH_FOR_MS, loadReport, type ReportDependencies } from "./load-report";
+import { FRESH_FOR_MS, loadReport, needsRefresh, type ReportDependencies } from "./load-report";
 
 const later = (ms: number) => new Date(NOW.getTime() + ms);
 
@@ -53,7 +53,7 @@ describe("loadReport", () => {
     collect.mockRejectedValueOnce(new Error("rate limited"));
 
     const result = await loadReport("demo", deps(later(FRESH_FOR_MS)));
-    expect(result.status === "ok" && result.report.stale).toBe(true);
+    expect(result.status === "ok" && result.report.stale).toBe("unreachable");
   });
 
   it("reports unavailable when upstream fails and nothing is stored", async () => {
@@ -75,5 +75,31 @@ describe("loadReport", () => {
   it("shares one upstream fetch between concurrent requests", async () => {
     await Promise.all([loadReport("demo", deps()), loadReport("demo", deps())]);
     expect(collect).toHaveBeenCalledTimes(1);
+  });
+
+  describe("without permission to refresh", () => {
+    const storedOnly = { refresh: false };
+
+    it("serves fresh stored data as usual", async () => {
+      await loadReport("demo", deps());
+      const result = await loadReport("demo", deps(), storedOnly);
+      expect(result.status === "ok" && result.report.stale).toBe(false);
+      expect(needsRefresh(result)).toBe(false);
+    });
+
+    it("serves stale data marked pending, without going upstream", async () => {
+      await loadReport("demo", deps());
+      const result = await loadReport("demo", deps(later(FRESH_FOR_MS)), storedOnly);
+      expect(result.status === "ok" && result.report.stale).toBe("pending");
+      expect(needsRefresh(result)).toBe(true);
+      expect(collect).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports pending when nothing is stored", async () => {
+      const result = await loadReport("demo", deps(), storedOnly);
+      expect(result).toEqual({ status: "pending" });
+      expect(needsRefresh(result)).toBe(true);
+      expect(collect).not.toHaveBeenCalled();
+    });
   });
 });

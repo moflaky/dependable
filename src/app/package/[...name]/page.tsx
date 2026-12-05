@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Container } from "@/components/container";
 import { Message } from "@/components/message";
 import { ReportSkeleton } from "@/components/report/report-skeleton";
 import { ReportView } from "@/components/report/report-view";
 import { SearchBox } from "@/components/search/search-box";
 import { normalizePackageName } from "@/lib/npm/package-name";
-import { getReport } from "@/lib/report";
+import { resolveReport } from "@/lib/report";
 
 type Props = PageProps<"/package/[...name]">;
 
@@ -36,11 +37,26 @@ export default function PackagePage({ params }: Props) {
 
 async function Report({ params }: { params: Props["params"] }) {
   const name = await packageName(params);
-  const result = await getReport(name);
+  const result = await resolveReport(name);
 
   switch (result.status) {
     case "ok":
-      return <ReportView report={result.report} />;
+      return (
+        <>
+          <ReportView report={result.report} />
+          {result.report.stale === "pending" && <AutoRefresh seconds={10} />}
+        </>
+      );
+    case "pending":
+      return (
+        <Message title={`Checking ${name}…`}>
+          <p>
+            Lots of packages are being checked right now, so {name} is in the queue. This page
+            updates on its own when the report is ready, usually within a minute.
+          </p>
+          <AutoRefresh />
+        </Message>
+      );
     case "not-found":
       return (
         <Message title={`No package called “${name}”`}>

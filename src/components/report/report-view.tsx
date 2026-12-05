@@ -73,7 +73,9 @@ export function ReportView({ report }: { report: PackageReport }) {
 
       {report.stale && (
         <p className="rounded-lg border border-warn/40 bg-warn-soft px-4 py-3 text-sm">
-          The sources didn&apos;t respond just now. This report is from{" "}
+          {report.stale === "pending"
+            ? "A fresh check is queued. Until it finishes, this report is from "
+            : "The sources didn't respond just now. This report is from "}
           {formatAge(report.fetchedAt, now)} and may be out of date.
         </p>
       )}
