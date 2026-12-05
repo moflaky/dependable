@@ -1,0 +1,65 @@
+import type { Signals, Verdict } from "@/lib/health/types";
+
+/**
+ * Persistence for package reports, kept behind an interface so the report service
+ * doesn't know or care whether it is talking to Neon, embedded PGlite, or memory.
+ */
+
+export interface StoredPackage {
+  name: string;
+  signals: Signals;
+  verdict: Verdict;
+  fetchedAt: string;
+}
+
+export interface Snapshot {
+  day: string;
+  weeklyDownloads: number;
+  stars: number | null;
+  openIssues: number | null;
+  verdict: Verdict;
+}
+
+export interface RecentCheck {
+  name: string;
+  verdict: Verdict;
+  fetchedAt: string;
+}
+
+export interface ReportStore {
+  find(name: string): Promise<StoredPackage | null>;
+  /** Upserts the package and that day's snapshot. */
+  save(entry: StoredPackage, snapshot: Snapshot): Promise<void>;
+  /** Snapshots oldest first, at most `limit` of the latest. */
+  history(name: string, limit: number): Promise<Snapshot[]>;
+  recent(limit: number): Promise<RecentCheck[]>;
+}
+
+/** Process-local store: the test double, and the fallback when no database is configured. */
+export class MemoryStore implements ReportStore {
+  private readonly packages = new Map<string, StoredPackage>();
+  private readonly snapshots = new Map<string, Map<string, Snapshot>>();
+
+  async find(name: string) {
+    return this.packages.get(name) ?? null;
+  }
+
+  async save(entry: StoredPackage, snapshot: Snapshot) {
+    this.packages.set(entry.name, entry);
+    const days = this.snapshots.get(entry.name) ?? new Map<string, Snapshot>();
+    days.set(snapshot.day, snapshot);
+    this.snapshots.set(entry.name, days);
+  }
+
+  async history(name: string, limit: number) {
+    const days = [...(this.snapshots.get(name)?.values() ?? [])];
+    return days.sort((a, b) => a.day.localeCompare(b.day)).slice(-limit);
+  }
+
+  async recent(limit: number) {
+    return [...this.packages.values()]
+      .sort((a, b) => b.fetchedAt.localeCompare(a.fetchedAt))
+      .slice(0, limit)
+      .map(({ name, verdict, fetchedAt }) => ({ name, verdict, fetchedAt }));
+  }
+}
