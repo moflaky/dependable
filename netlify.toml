@@ -1,0 +1,7 @@
+[build]
+  # Apply database migrations when a database is configured, then build.
+  command = "if [ -n \"${DATABASE_URL:-$NETLIFY_DATABASE_URL}\" ]; then pnpm db:migrate; fi && pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
