@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useId, useState } from "react";
+import { parseGitHubRepo } from "@/lib/github/repo-url";
 import { normalizePackageName } from "@/lib/npm/package-name";
-import { comparePath, packagePath } from "@/lib/paths";
+import { comparePath, packagePath, repoPath } from "@/lib/paths";
 import { usePackageSearch } from "./use-package-search";
 
 interface SearchBoxProps {
@@ -31,10 +32,17 @@ export function SearchBox({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const hits = usePackageSearch(query);
+  // npm names can't contain a slash unless scoped, so `owner/repo` or a GitHub URL is a repository.
+  const repo = compareWith ? null : parseGitHubRepo(query.trim());
+  const hits = usePackageSearch(repo ? "" : query);
   const expanded = open && hits.length > 0;
 
   function go(name: string) {
+    if (repo && name === query) {
+      setOpen(false);
+      router.push(repoPath(repo.owner, repo.repo));
+      return;
+    }
     const target = normalizePackageName(name);
     if (!target) return;
     setOpen(false);

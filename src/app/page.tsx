@@ -4,9 +4,10 @@ import { CATEGORIES } from "@/components/categories";
 import { Container } from "@/components/container";
 import { RecentChecks } from "@/components/recent-checks";
 import { SearchBox } from "@/components/search/search-box";
-import { packagePath } from "@/lib/paths";
+import { packagePath, repoPath } from "@/lib/paths";
 
 const EXAMPLES = ["zod", "express", "moment", "request", "@tanstack/react-query"];
+const REPO_EXAMPLE = { owner: "expressjs", repo: "express" };
 
 export default function HomePage() {
   return (
@@ -24,7 +25,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex max-w-2xl flex-col gap-4">
-            <SearchBox placeholder="Search for a package, like zod or express" />
+            <SearchBox placeholder="Search for a package, or paste a GitHub repo" />
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
               Try
               {EXAMPLES.map((name) => (
@@ -36,6 +37,16 @@ export default function HomePage() {
                   {name}
                 </Link>
               ))}
+            </p>
+            <p className="text-sm text-muted">
+              Checking a whole project? Paste its GitHub URL to see every dependency at once, like{" "}
+              <Link
+                href={repoPath(REPO_EXAMPLE.owner, REPO_EXAMPLE.repo)}
+                className="font-mono text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+              >
+                {REPO_EXAMPLE.owner}/{REPO_EXAMPLE.repo}
+              </Link>
+              .
             </p>
           </div>
         </Container>
