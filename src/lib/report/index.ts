@@ -1,9 +1,12 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { getStore } from "@/lib/db";
+import { searchCandidates } from "@/lib/npm/search";
+import { findSimilar, type Similar } from "@/lib/similar/find-similar";
 import { collectSignals } from "./collect";
 import { loadReport, type ReportResult } from "./load-report";
 
+export type { Similar } from "@/lib/similar/find-similar";
 export type { PackageReport, ReportResult } from "./load-report";
 
 /**
@@ -35,4 +38,20 @@ export async function getRecentChecks(limit = 12) {
   cacheLife("minutes");
   const store = await getStore();
   return store.recent(limit).catch(() => []);
+}
+
+/** Alternatives to a package. Curated answers are instant; searched ones are cached for days. */
+export async function getSimilar(name: string): Promise<Similar> {
+  "use cache";
+  const report = await getReport(name);
+  const keywords = report.status === "ok" ? (report.report.signals.npm.keywords ?? []) : [];
+
+  try {
+    const similar = await findSimilar(name, keywords, searchCandidates);
+    cacheLife("days");
+    return similar;
+  } catch {
+    cacheLife("minutes");
+    return { label: null, names: [] };
+  }
 }
