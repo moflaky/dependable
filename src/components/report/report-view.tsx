@@ -11,12 +11,16 @@ import { type StatProps, StatGrid } from "./stat";
 import { VERDICTS } from "./tone";
 import { VerdictBadge } from "./verdict-badge";
 
+/** Two rows: adoption and footprint, then activity on the repository. */
 const HEADLINE: Metric[] = [
   METRICS.downloads,
   METRICS.lastRelease,
   METRICS.stars,
-  METRICS.openIssues,
   METRICS.size,
+  METRICS.commits,
+  METRICS.issueFlow,
+  METRICS.openIssues,
+  METRICS.contributors,
 ];
 
 const byTone = (findings: Finding[], tones: Tone[]) =>

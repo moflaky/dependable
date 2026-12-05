@@ -16,9 +16,12 @@ export function Stat({ label, value, hint }: StatProps) {
   );
 }
 
+/** Shared with the loading skeleton so both lay out identically. */
+export const STAT_GRID = "grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4";
+
 export function StatGrid({ stats }: { stats: StatProps[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className={STAT_GRID}>
       {stats.map((stat) => (
         <Stat key={stat.label} {...stat} />
       ))}
