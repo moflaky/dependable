@@ -12,9 +12,14 @@ import { MemoryStore, type ReportStore } from "./store";
 let storePromise: Promise<ReportStore> | undefined;
 
 export function getStore(): Promise<ReportStore> {
-  storePromise ??= createStore();
+  storePromise ??= createStore().catch((error) => {
+    console.error("[dependable] Database unavailable, caching in memory instead.", error);
+    return new MemoryStore();
+  });
   return storePromise;
 }
+
+const LOCAL_DATA_DIR = ".data/pglite";
 
 async function createStore(): Promise<ReportStore> {
   const url = process.env.DATABASE_URL ?? process.env.NETLIFY_DATABASE_URL;
@@ -29,7 +34,9 @@ async function createStore(): Promise<ReportStore> {
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");
     const { migrate } = await import("drizzle-orm/pglite/migrator");
-    const db = drizzle(new PGlite(".data/pglite"), { schema });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(LOCAL_DATA_DIR, { recursive: true });
+    const db = drizzle(new PGlite(LOCAL_DATA_DIR), { schema });
     await migrate(db, { migrationsFolder: "./drizzle" });
     return new DrizzleStore(db);
   }
