@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import { getStores } from "@/lib/db";
 import { QUEUE_PRIORITY } from "@/lib/db/queue-store";
 import { admit } from "@/lib/guard";
@@ -45,6 +46,7 @@ export async function getReport(
 export async function resolveReport(name: string): Promise<ReportResult> {
   const stored = await getReport(name);
   if (!needsRefresh(stored)) return stored;
+  await connection(); // Deciding to refresh is request-time: it reads the clock and the visitor.
   if (await admit("package")) return getReport(name, "refresh");
   await enqueueRefresh([name], QUEUE_PRIORITY.visitor);
   return stored;
