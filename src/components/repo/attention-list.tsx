@@ -15,7 +15,10 @@ const SUGGESTED = 20;
 export function KindTag({ kind }: { kind: RepoPackage["kind"] }) {
   if (kind === "prod") return null;
   return (
-    <span className="rounded border border-line px-1.5 text-xs text-muted" title="devDependency">
+    <span
+      className="shrink-0 rounded-xs border border-line px-1 text-[0.625rem] font-semibold tracking-[0.08em] text-muted uppercase"
+      title="devDependency"
+    >
       dev
     </span>
   );
@@ -24,14 +27,14 @@ export function KindTag({ kind }: { kind: RepoPackage["kind"] }) {
 /** Flagged dependencies: what's wrong with each, and what to compare it against. */
 export function AttentionList({ packages }: { packages: Ready[] }) {
   return (
-    <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+    <ul className="divide-y divide-line border-y border-line">
       {packages.map((pkg, index) => {
         const [first, ...rest] = pkg.concerns;
         const guides = guidesFor(pkg.name);
         return (
           <li
             key={pkg.name}
-            className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-start sm:justify-between"
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -52,7 +55,7 @@ export function AttentionList({ packages }: { packages: Ready[] }) {
               )}
               {guides.length > 0 && (
                 <div className="mt-2">
-                  <MigrationGuides guides={guides} />
+                  <MigrationGuides guides={guides} inline />
                 </div>
               )}
             </div>

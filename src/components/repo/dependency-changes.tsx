@@ -30,7 +30,7 @@ export function DependencyChanges({
       title="Last dependency change"
       meta={`${summary} · ${formatRecency(change.detectedAt, new Date(now))}`}
     >
-      <div className="flex flex-col gap-4 p-4 text-sm">
+      <div className="flex flex-col gap-4 text-sm">
         <p className="text-muted">
           Between{" "}
           <a
@@ -62,7 +62,7 @@ function ChangeList({
   if (names.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-medium text-muted">{label}</h3>
+      <h3 className="eyebrow">{label}</h3>
       <ul className="flex flex-col gap-1">
         {names.map(({ name, detail }) => (
           <li key={name} className="flex flex-wrap items-baseline gap-x-3 font-mono">
