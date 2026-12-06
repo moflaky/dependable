@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { SearchBox } from "@/components/search/search-box";
+import { rollUp } from "@/lib/tracking/rollup";
 import type { TrackedStatus } from "@/lib/tracking/status";
 import { encodeShare, markSeen, untrack, type TrackedItem } from "@/lib/tracking/tracked";
 import { ImportBanner } from "./import-banner";
+import { RollUpSummary } from "./rollup-summary";
 import { TrackedRow } from "./tracked-row";
 import { statusKey, useTrackedStatuses } from "./use-tracked-statuses";
 import { useTracked } from "./use-tracked";
+
+/** The roll-up earns its space once there's more than one thing to add up. */
+const ROLLUP_FROM = 2;
 
 /** A status complete enough to remember as "seen": nothing still being checked. */
 function seenFrom(status: TrackedStatus | undefined) {
@@ -34,6 +39,7 @@ export function TrackedDashboard() {
 
   if (!hydrated) return <DashboardSkeleton />;
   const now = new Date(); // Browser only: the server renders the skeleton above.
+  const rollup = items.length >= ROLLUP_FROM && statuses.size > 0 ? rollUp(items, statuses) : null;
 
   const groups: [string, TrackedItem[]][] = [
     ["Repositories", items.filter((item) => item.kind === "repo")],
@@ -59,6 +65,7 @@ export function TrackedDashboard() {
               Couldn&apos;t load the latest statuses. Showing what we have; try again in a minute.
             </p>
           )}
+          {rollup && <RollUpSummary rollup={rollup} />}
           {groups.map(
             ([title, group]) =>
               group.length > 0 && (
