@@ -16,8 +16,8 @@ interface SearchBoxProps {
 }
 
 const SIZES = {
-  md: "h-11 text-base",
-  lg: "h-14 text-lg",
+  md: "h-11 text-[0.9375rem]",
+  lg: "h-[3.25rem] text-base",
 };
 
 /** An ARIA combobox: type a name, arrow through npm's suggestions, Enter to go. */
@@ -69,7 +69,7 @@ export function SearchBox({
         {placeholder}
       </label>
       <div
-        className={`flex items-center gap-3 rounded-xl border border-line-strong bg-surface px-4 shadow-sm transition-colors focus-within:border-accent ${SIZES[size]}`}
+        className={`flex items-center gap-3 rounded-sm border border-line-strong bg-surface px-4 transition-colors focus-within:border-ink hover:border-ink/40 ${SIZES[size]}`}
       >
         <SearchIcon />
         <input
@@ -95,7 +95,7 @@ export function SearchBox({
           onBlur={() => setOpen(false)}
           className="h-full w-full bg-transparent font-mono outline-none placeholder:font-sans placeholder:text-muted"
         />
-        <kbd className="hidden rounded border border-line px-1.5 py-0.5 text-xs text-muted sm:block">
+        <kbd className="hidden rounded-xs border border-line px-1.5 py-0.5 font-sans text-[0.6875rem] tracking-wide text-muted sm:block">
           Enter
         </kbd>
       </div>
@@ -104,7 +104,7 @@ export function SearchBox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute inset-x-0 top-full z-10 mt-2 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg"
+          className="absolute inset-x-0 top-full z-10 mt-2 overflow-hidden rounded-sm border border-line-strong bg-surface py-1 shadow-lg"
         >
           {hits.map((hit, i) => (
             <li
@@ -118,7 +118,7 @@ export function SearchBox({
                 go(hit.name);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer px-4 py-2.5 ${i === active ? "bg-accent/10" : ""}`}
+              className={`cursor-pointer px-4 py-2.5 ${i === active ? "bg-sunken" : ""}`}
             >
               <div className="flex items-baseline justify-between gap-4">
                 <span className="truncate font-mono text-sm font-medium">{hit.name}</span>

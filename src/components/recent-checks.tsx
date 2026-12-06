@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { VerdictBadge } from "@/components/report/verdict-badge";
+import { Section } from "@/components/section";
 import { packagePath } from "@/lib/paths";
 import { getRecentChecks } from "@/lib/report";
 
@@ -9,23 +10,25 @@ export async function RecentChecks() {
   if (checks.length === 0) return null;
 
   return (
-    <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
-      <h2 id="recent-heading" className="text-sm font-medium text-muted">
-        Recently checked
-      </h2>
-      <ul className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
+    <Section title="Recently checked">
+      <ul className="grid border-b border-line sm:grid-cols-2 sm:gap-x-8">
         {checks.map((check) => (
-          <li key={check.name} className="bg-surface">
+          <li
+            key={check.name}
+            className="border-t border-line first:border-t-0 sm:[&:nth-child(2)]:border-t-0"
+          >
             <Link
               href={packagePath(check.name)}
-              className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-sunken"
+              className="group flex items-center justify-between gap-4 py-2.5"
             >
-              <span className="truncate font-mono text-sm">{check.name}</span>
+              <span className="truncate font-mono text-sm underline-offset-4 group-hover:underline">
+                {check.name}
+              </span>
               <VerdictBadge verdict={check.verdict} size="sm" />
             </Link>
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }
