@@ -128,6 +128,8 @@ The trade-off is that I can't email you when something changes, because that wou
 
 Next.js 16 (App Router, Cache Components, Partial Prerendering) · React 19 · TypeScript · Tailwind CSS 4 · Drizzle ORM · Postgres (Neon in production, PGlite locally) · Vitest · Netlify
 
+The look is supposed to be an inspection report, not a dashboard: warm paper and ink, Newsreader for headlines and figures, Public Sans for text, IBM Plex Mono only for package names and versions. Sections are numbered and separated by rules instead of cards, and color only ever means a verdict or a link. The verdict sits in a double-ruled box like a stamp. The reasoning is written down in [`.impeccable.md`](.impeccable.md), so new UI follows the same rules.
+
 No UI kit and no chart library. The sparkline is about 40 lines of SVG; it's one line, it didn't need a dependency. (Kind of the whole point of the site.)
 
 A few other things that make it easier to work on:
