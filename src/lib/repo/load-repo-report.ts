@@ -16,11 +16,14 @@ import { diffDependencies, hasChanges, type DependencyKind } from "./manifest";
 export const MANIFEST_FRESH_FOR_MS = 15 * 60 * 1000;
 
 export type RepoPackage =
-  | { name: string; kind: DependencyKind; state: "pending" }
+  | { name: string; kind: DependencyKind; spec?: string; state: "pending" }
   | {
       name: string;
       kind: DependencyKind;
+      /** The range the repository asks for, as in `RepoDependency`. */
+      spec?: string;
       state: "ready";
+      latestVersion: string;
       verdict: Verdict;
       /** Bad findings first, then warnings. */
       concerns: Finding[];
@@ -129,11 +132,11 @@ export async function loadRepoReport(
   const byName = new Map(stored.map((entry) => [entry.name, entry]));
 
   const due: string[] = [];
-  const packages: RepoPackage[] = manifest.dependencies.map(({ name, kind }) => {
+  const packages: RepoPackage[] = manifest.dependencies.map(({ name, kind, spec }) => {
     const entry = byName.get(normalizePackageName(name));
     if (!entry) {
       due.push(name);
-      return { name, kind, state: "pending" };
+      return { name, kind, spec, state: "pending" };
     }
     if (now.getTime() - new Date(entry.fetchedAt).getTime() >= FRESH_FOR_MS) due.push(name);
 
@@ -144,7 +147,9 @@ export async function loadRepoReport(
     return {
       name,
       kind,
+      spec,
       state: "ready",
+      latestVersion: entry.signals.npm.latestVersion,
       verdict: health.verdict,
       concerns,
       weeklyDownloads: lastWeek(entry.signals.downloads),

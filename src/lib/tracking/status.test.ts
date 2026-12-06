@@ -14,7 +14,7 @@ describe("packageStatus", () => {
 });
 
 describe("repoStatus", () => {
-  it("counts verdicts and pending packages", () => {
+  it("counts verdicts, and notes what is flagged or behind a major", () => {
     const report = {
       manifest: { fullName: "Me/App", sha: "abc" },
       fetchedAt: "t",
@@ -23,20 +23,34 @@ describe("repoStatus", () => {
         {
           name: "a",
           kind: "prod",
+          spec: "^1.0.0",
           state: "ready",
+          latestVersion: "1.4.0",
           verdict: "avoid",
-          concerns: [],
+          concerns: [{ title: "Deprecated by its author" }],
           weeklyDownloads: 1,
         },
         {
           name: "b",
           kind: "prod",
+          spec: "^2.0.0",
           state: "ready",
+          latestVersion: "3.0.0",
           verdict: "healthy",
           concerns: [],
           weeklyDownloads: 1,
         },
         { name: "c", kind: "dev", state: "pending" },
+        {
+          name: "d",
+          kind: "dev",
+          spec: "^5.0.0",
+          state: "ready",
+          latestVersion: "5.1.0",
+          verdict: "healthy",
+          concerns: [],
+          weeklyDownloads: 1,
+        },
       ],
     } as unknown as RepoReport;
     expect(repoStatus("me/app", { status: "ok", report })).toEqual({
@@ -45,9 +59,29 @@ describe("repoStatus", () => {
       status: "ok",
       fullName: "Me/App",
       sha: "abc",
-      counts: { avoid: 1, caution: 0, healthy: 1 },
+      counts: { avoid: 1, caution: 0, healthy: 2 },
       pending: 1,
-      verdicts: { a: "avoid", b: "healthy" },
+      verdicts: { a: "avoid", b: "healthy", d: "healthy" },
+      notes: [
+        {
+          name: "a",
+          kind: "prod",
+          verdict: "avoid",
+          concern: "Deprecated by its author",
+          spec: "^1.0.0",
+          latest: "1.4.0",
+          behind: false,
+        },
+        {
+          name: "b",
+          kind: "prod",
+          verdict: "healthy",
+          concern: null,
+          spec: "^2.0.0",
+          latest: "3.0.0",
+          behind: true,
+        },
+      ],
       lastChange: null,
       checkedAt: "t",
     });
