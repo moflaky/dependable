@@ -3,6 +3,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Disclosure } from "@/components/disclosure";
 import { TONE_STYLES, VERDICTS } from "@/components/report/tone";
 import { Section } from "@/components/section";
+import { TrackButton } from "@/components/tracking/track-button";
 import { formatRecency } from "@/lib/format";
 import type { Verdict } from "@/lib/health/types";
 import { packagePath } from "@/lib/paths";
@@ -44,18 +45,32 @@ export function RepoReportView({ report }: { report: RepoReport }) {
           {manifest.omitted > 0 && `, plus ${manifest.omitted} more past the limit of 150`}. Checked
           against GitHub {formatRecency(report.fetchedAt, new Date(report.evaluatedAt))}.
         </p>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          {(["avoid", "caution", "healthy"] as const).map((verdict) => (
-            <li key={verdict} className="flex items-center gap-2">
-              <span
-                className={`size-2 rounded-full ${TONE_STYLES[VERDICTS[verdict].tone].dot}`}
-                aria-hidden
-              />
-              <span className="font-medium tabular-nums">{count(verdict)}</span>
-              <span className="text-muted">{VERDICTS[verdict].label}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {(["avoid", "caution", "healthy"] as const).map((verdict) => (
+              <li key={verdict} className="flex items-center gap-2">
+                <span
+                  className={`size-2 rounded-full ${TONE_STYLES[VERDICTS[verdict].tone].dot}`}
+                  aria-hidden
+                />
+                <span className="font-medium tabular-nums">{count(verdict)}</span>
+                <span className="text-muted">{VERDICTS[verdict].label}</span>
+              </li>
+            ))}
+          </ul>
+          <TrackButton
+            kind="repo"
+            id={manifest.fullName}
+            current={
+              pending.length === 0
+                ? {
+                    sha: manifest.sha,
+                    verdicts: Object.fromEntries(ready.map((pkg) => [pkg.name, pkg.verdict])),
+                  }
+                : undefined
+            }
+          />
+        </div>
       </header>
 
       {manifest.lastChange && (

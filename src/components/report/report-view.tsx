@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Disclosure } from "@/components/disclosure";
 import { MigrationGuides } from "@/components/migration-guides";
 import { Section } from "@/components/section";
+import { TrackButton } from "@/components/tracking/track-button";
 import { formatAge, formatCompact } from "@/lib/format";
 import type { Finding, Tone } from "@/lib/health/types";
 import type { PackageReport } from "@/lib/report";
@@ -69,6 +70,11 @@ export function ReportView({ report }: { report: PackageReport }) {
           <Suspense fallback={<CompareButtonFallback name={npm.name} />}>
             <CompareButton name={npm.name} />
           </Suspense>
+          <TrackButton
+            kind="package"
+            id={npm.name}
+            current={{ verdicts: { [npm.name]: health.verdict } }}
+          />
           <ExternalLinks report={report} />
         </div>
       </header>
