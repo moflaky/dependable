@@ -1,126 +1,177 @@
 # dependable
 
-**Should you depend on it?** Check any npm package before you install it. You get maintenance, security, and adoption boiled down to one plain verdict, with every reason listed underneath.
+**Should you depend on it?** Check an npm package (or a whole repo) before you trust it.
 
-![The report for zod: a "Looks dependable" verdict, headline stats, a year of weekly downloads, and the findings behind the verdict](docs/report.jpg)
+![The report for zod: "Looks dependable", one concern about a single main author, headline stats, a year of weekly downloads, and other schema validators to compare against](docs/report.jpg)
 
-## The problem
+## Why this exists
 
-Before adding a dependency, a careful engineer opens five tabs: the npm page for the last release, GitHub for commits and issues, an advisory database for vulnerabilities, the license, and download trends. Most people skip it. dependable does that check in one request and answers in a sentence:
+Before I add a dependency I'm supposed to do the same five things every time. Check npm for the last release. Check GitHub to see if anyone's still merging anything. Look at the issues tab. Look up advisories. Check the license. Maybe squint at the download trend. Five tabs, every time. And if I'm honest, most of the time I skipped all of it and just ran `npm install`.
+
+So this does that check in one place and gives you a straight answer:
 
 - **Looks dependable**: no red flags.
-- **Use with care**: two or more things worth knowing.
-- **Think twice**: something serious, such as deprecation, an archived repo, no license, or a high-severity vulnerability.
+- **Use with care**: two or more things worth knowing before you commit.
+- **Think twice**: something serious. Deprecated, archived, no license, or a high-severity vulnerability.
 
-It also compares up to four alternatives side by side (`/compare?p=moment&p=dayjs&p=date-fns`), and checks **a whole repository** at once: paste a GitHub URL and `/repo/{owner}/{name}` reads every `package.json` (workspaces included), then leads with the dependencies that need attention, each with its main concern, a curated alternative to compare against, and a published migration guide where one exists.
+Every verdict shows its work. You get the answer up top and the reasons underneath, so you can disagree with it.
 
-## Architecture
+## What you can do with it
+
+- **Check a package.** `/package/zod`. Verdict, the concerns, the numbers that matter, a year of downloads, and alternatives in the same category.
+- **Compare a few.** `/compare?p=moment&p=dayjs&p=date-fns`. Up to four side by side, with suggestions for what else to throw in.
+- **Check a whole repo.** Paste a GitHub URL (or just `owner/repo`) into the search box. It reads every `package.json` in the repo, monorepo workspaces included, and leads with the dependencies that need attention, each with its main problem, something to compare it against, and a migration guide when a real one exists.
+- **Track the stuff you care about.** Hit **Track** on any package or repo, and `/tracked` shows you all of them plus what changed since you last looked. "Got worse since you looked 3 days ago: har-validator." No account.
+
+![The repository report for request/request: 13 of 40 dependencies need a closer look, led by deprecated and archived packages](docs/repo-report.jpg)
+
+## How a report gets built
+
+The npm registry goes first, because it tells me the latest version and where the repo lives. Then four things run in parallel:
+
+| Source            | What I get from it                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| npm registry      | releases, deprecation, license, dependency count, provenance, size                                     |
+| npm downloads API | a year of daily downloads, bucketed into weeks                                                         |
+| GitHub (GraphQL)  | stars, archived or not, commits this year, who wrote them, issues opened vs closed in the last 90 days |
+| OSV               | known vulnerabilities in the latest version                                                            |
+
+Then a list of rules runs over those signals. Each rule is a pure function that answers one question ("is it deprecated?", "does one person write all the commits?") and returns at most one finding. Any bad finding means **Think twice**. Two or more warnings means **Use with care**. Adding a new check is writing a function and adding it to the list ([`rules.ts`](src/lib/health/rules.ts)).
+
+A couple of rules I'm happy with:
+
+- **"Old" isn't the same as "abandoned".** A hugely popular package with no dependencies, no advisories and no release in years is probably just _finished_. The rules say that instead of punishing it.
+- **Deprecated wins, every time.** `request` still gets millions of downloads a week, and it doesn't matter: it's deprecated, so it's **Think twice**, and a repo report that depends on it leads with it.
+
+## Why it's fast
+
+There are three layers, and you only go further down when the one above misses:
 
 ```
-Browser
-  │  static shell from the CDN; the report streams in (Partial Prerendering)
-  ▼
-Next.js "use cache"          per package, 1 hour  ──── hit ──▶ response
-  │ miss
-  ▼
-Postgres (Neon / PGlite)     per package, 6 hours ──── hit ──▶ evaluate ─▶ response
-  │ stale or missing
-  ▼
-npm registry · npm downloads · GitHub GraphQL · OSV      (in parallel)
-  │
-  ▼
-evaluate(signals, now) ──▶ upsert package + daily snapshot ──▶ response
+Next.js "use cache"   per package, 1 hour   ── hit ──▶ done
+Postgres              per package, 6 hours  ── hit ──▶ evaluate ──▶ done
+npm · GitHub · OSV    only when both miss
 ```
 
-Measured on a production build: the shell's first byte arrives in about 30 ms, a cold report with all four sources takes about 0.6 s, and a cached report about 60 ms. A cold 40-dependency repository report fills in within 30 seconds; a warm one is two queries.
+Pages use Partial Prerendering, so the shell comes straight off the CDN and the report streams into it. On a production build the shell's first byte shows up in about 30 ms, a cached report in about 60 ms, and a completely cold report (all four sources) in about 0.6 s.
 
-### Staying inside upstream rate limits
+The thing I'd point at first: **I never store the verdict.** Postgres keeps the raw signals and the verdict gets recomputed on every read. So if I tweak a rule, every stored report is instantly using the new rule, and nothing has to be refetched.
 
-Free APIs are the product's whole supply chain, so going upstream is treated as spending a shared budget:
+If the upstream APIs are down or rate-limiting me, you get the last good report with a note saying it's out of date, not an error page. If the database is down, the app keeps working without it.
+
+## Not getting rate limited
+
+This was the real problem to solve. Everything runs on free public APIs, and a single repo report can mean 150 packages. If I just fetched everything on demand, one popular repo (or one bored bot) would burn through GitHub's hourly limit and break the site for everyone. So going upstream is treated like spending a shared budget:
 
 ```
-page view ──▶ stored report? ── fresh ──▶ serve (free)
-                 │ stale / missing
+page view ──▶ stored and fresh? ── yes ──▶ serve it (free)
+                 │ no
                  ▼
-             admitted? (30 uncached per visitor per 10 min, GitHub above its reserve)
-                 │ yes ──▶ fetch now                │ no ──▶ serve stale, or "checking…"
-                                                     ▼
-                                    refresh_queue (one row per package, most urgent wins)
-                                                     ▲ drained by
-                     waiting pages (POST /api/queue/pump) · a scheduled function every 5 min
+            allowed to fetch?   (30 uncached reports per visitor per 10 min,
+                 │               and GitHub has budget left)
+         yes ──▶ fetch now      no ──▶ serve the stale copy, or "checking…"
+                                         and drop it in the refresh queue
 ```
 
-- **Visitors are counted in Postgres**, in fixed windows keyed by a truncated hash of their IP. Serverless instances share no memory, so an in-memory limiter would limit nothing. ([`guard/`](src/lib/guard))
-- **GitHub's budget is read from its own headers** after every request and stored. Below a reserve, lookups fall back from GraphQL to REST (a separate budget), then stop and serve stored data. Background work stops at a much larger reserve than visitors do, so a busy queue never blocks a person. ([`policy.ts`](src/lib/guard/policy.ts))
-- **Repository reports never fetch packages inline.** They join the manifest with one batched lookup of stored reports and queue everything missing, so a 150-dependency repo costs the same to view as a 5-dependency one. ([`load-repo-report.ts`](src/lib/repo/load-repo-report.ts))
-- **The queue is safe to drain from anywhere.** Workers claim with `DELETE … FOR UPDATE SKIP LOCKED … RETURNING`, finish inside a deadline, put failures back with an attempt count, and fetch each batch's npm downloads in one bulk request (npm's strictest endpoint). ([`drain.ts`](src/lib/queue/drain.ts))
-- **Issue flow is read directly, not searched.** GitHub's search API has its own 30-a-minute limit; the newest 100 issues come in the same GraphQL query and busy repos are extrapolated. ([`issue-window.ts`](src/lib/github/issue-window.ts))
-- **Why not `after()`?** Under Cache Components, work scheduled during a render runs in the prerender's context, where `fetch` is rejected. Waiting pages call a small, per-visitor-limited pump route instead.
+How that actually works:
 
-### Decisions worth reading
+- **Visitors are counted in Postgres, not memory.** Serverless instances don't share memory, so an in-memory rate limiter would limit nothing. Counts are keyed by a truncated hash of the IP. I never store the address itself ([`guard/`](src/lib/guard)).
+- **GitHub tells me how much budget is left,** in headers on every response, so I save that reading. When GraphQL runs low it falls back to REST, which has its own separate budget. When both are low it stops and serves what's stored. Background jobs stop way earlier (1,500 left) than real people do (200 left), so a busy queue never locks a person out ([`policy.ts`](src/lib/guard/policy.ts)).
+- **There's a refresh queue.** One row per package, no matter how many people ask for it. Workers claim jobs with `DELETE … FOR UPDATE SKIP LOCKED … RETURNING`, so two of them can run at once without double-fetching anything. They finish inside a deadline and put failures back with an attempt count ([`drain.ts`](src/lib/queue/drain.ts)).
+- **Who drains it:** any page that's waiting on it, plus a Netlify scheduled function every five minutes. The scheduled run also pre-warms popular packages, so the first person to look at one usually gets a cached page.
+- **npm's downloads API turned out to be the strictest one.** It started returning 429s during my first big repo test. Now each queue batch asks for every package's downloads in a single bulk request.
+- **Issue counts don't use GitHub search.** Search has its own limit of 30 requests a minute. I read the newest 100 issues inside the same GraphQL query instead, and for really busy repos I extrapolate the count over 90 days ([`issue-window.ts`](src/lib/github/issue-window.ts)).
 
-- **Health is never stored.** Postgres holds raw _signals_; the verdict is recomputed from them on every read. Improving a rule fixes every stored report at once, with no refetching. ([`load-report.ts`](src/lib/report/load-report.ts))
-- **Stale-while-error.** If the upstream APIs fail or rate-limit, the last good report is served and labelled as out of date instead of an error page. If the database is down, the app keeps working without it. Concurrent requests for the same package share one upstream fetch.
-- **Failures are not silent.** If the vulnerability lookup fails, the refresh fails. A report that quietly skipped OSV would claim "no known vulnerabilities", which is worse than no report. ([`collect.ts`](src/lib/report/collect.ts))
-- **Rules are open for extension.** Each rule is a pure function that answers one question and returns at most one finding. Adding a signal means writing a function and adding it to a list. ([`rules.ts`](src/lib/health/rules.ts))
-- **"Old" isn't "abandoned".** A popular, dependency-free package with no advisories and no release in years is probably _finished_. The rules say so instead of penalising it.
-- **Time is injected.** Every rule takes `now` as an argument, so evaluation is deterministic and the tests use a fixed clock.
-- **Migration guides are curated, never generated.** Each links to a guide written by the replacement's or the package's own maintainers, checked by visiting it. A wrong guide is worse than none, and the same rule keeps loose keyword matches out of repo-report swap suggestions. ([`guides.ts`](src/lib/similar/guides.ts))
-- **Storage sits behind interfaces.** `ReportStore` (and the guard, queue, and repository stores) has a Drizzle implementation (Neon over HTTP in production, embedded PGlite locally) and an in-memory one. One contract test suite per store runs against both, so the SQL path is tested without a database server. ([`store.test.ts`](src/lib/db/store.test.ts))
+A gotcha worth writing down: my first version drained the queue with Next's `after()`, called while the page was rendering. With Cache Components turned on, that work runs inside the prerender's context, where `fetch` gets rejected, so the queued packages just silently failed. Pages that are waiting now call a small `/api/queue/pump` route instead, which is rate-limited per visitor and can only work through what's already queued.
+
+## Repo reports, and noticing changes
+
+A repo report never fetches packages while the page renders. It reads the repo's dependency list, looks up every package in one batched query, and queues anything missing or stale. So a 150-dependency repo costs about the same to open as a 5-dependency one, and the page fills itself in as the queue catches up. Cold, `request/request` (40 dependencies) goes from nothing to fully checked in under 30 seconds.
+
+Reading the repo costs two or three GitHub API calls (the repo, the branch, and the file tree for monorepos). The `package.json` files themselves come from `raw.githubusercontent.com`, which doesn't count against the API budget. Workspaces come from `package.json` and `pnpm-workspace.yaml`. I skip example, fixture and test workspaces, because their dependencies aren't really the project's.
+
+Once a repo has been read, I keep GitHub's ETag for its branch. Next time, I ask "has this changed?" with `If-None-Match`. An unchanged repo answers `304 Not Modified` with no body, and GitHub doesn't charge those against the rate limit (I checked: three checks in a row and the remaining budget didn't move). So the page can say _"checked against GitHub 2 minutes ago"_ basically for free. It only re-reads the repo when the branch actually moved, and when the dependency list changed, it shows you exactly what: added, removed, or version ranges bumped, with a link to GitHub's compare view.
+
+There's a subtle part. "Your `package.json` didn't change" isn't the same as "your report didn't change." A package can get deprecated, archived, or hit with a CVE while your repo sits completely still. The package side covers that, because every package refreshes on its own schedule regardless of which repos use it.
+
+## Tracking without accounts
+
+I wanted "these are my 5 repos, tell me if anything went bad" without building logins and without holding anybody's personal data. So the tracked list lives in **your browser** (localStorage). The server never knows who tracks what.
+
+- Up to 25 packages and repos.
+- Each one remembers what you saw last time you looked at it: the verdicts, plus the commit for repos. The dashboard compares against that, so you get "got worse since you looked 3 days ago", "improved", "new commits, nothing changed", or just "no changes".
+- `/tracked` sends the list in a POST body (so it stays out of URLs and logs), gets a small status for each item, and doesn't store anything.
+- Want it on another device? **Copy a link to this list.** The list rides in the URL's `#fragment`, which browsers never send to the server.
+
+The trade-off is that I can't email you when something changes, because that would mean storing your email. That's where Dependabot still wins, and it's fine. This is the "glance at my side projects" version.
+
+## Curated on purpose
+
+- **Alternatives** come from about 40 hand-made groups (schema validators, date libraries, HTTP clients, ORMs, test runners…). For packages outside those, there's a keyword-search fallback with strict filters, but it only shows up as "similar packages" on a package page. It never appears as a "you should switch to this" suggestion in a repo report, because the first time I let it, it suggested a wasm coverage binary as a replacement for codecov.
+- **Migration guides** are a short list I checked by hand. Every one is written by the replacement's or the package's own maintainers (Vitest's Jest guide, Testing Library's Enzyme guide, the request maintainers' list of alternatives, and so on), and I opened each link before adding it. Nothing is generated. A wrong migration guide is worse than none.
 
 ## Stack
 
 Next.js 16 (App Router, Cache Components, Partial Prerendering) · React 19 · TypeScript · Tailwind CSS 4 · Drizzle ORM · Postgres (Neon in production, PGlite locally) · Vitest · Netlify
 
-No UI or charting libraries. The sparkline is about 30 lines of SVG.
+No UI kit and no chart library. The sparkline is about 40 lines of SVG; it's one line, it didn't need a dependency. (Kind of the whole point of the site.)
+
+A few other things that make it easier to work on:
+
+- **Time is injected.** Rules take `now` as an argument, so the tests run on a fixed clock and evaluation is deterministic.
+- **Storage is behind interfaces.** Reports, rate-limit counters, the queue and repo manifests each have a Drizzle version and an in-memory version, and one contract test suite per store runs against both. So the real SQL gets tested against embedded Postgres, with no database server needed.
+- **Everything that touches the network goes through one file** ([`http.ts`](src/lib/http.ts)): same timeouts, same user agent, same error shape everywhere.
 
 ## Run it locally
 
-No configuration needed. Without `DATABASE_URL`, the app runs an embedded Postgres (PGlite) in `.data/` and migrates it on start.
+No config needed. Without `DATABASE_URL`, it runs an embedded Postgres (PGlite) in `.data/` and migrates it on start.
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-Optionally copy `.env.example` to `.env.local` and set `GITHUB_TOKEN` (a token with no scopes is enough). That unlocks commit volume, issue flow, and contributor concentration, and raises GitHub's limit from 60 to 5,000 requests an hour.
+It works without a GitHub token, but get one. Copy `.env.example` to `.env.local` and set `GITHUB_TOKEN` (no scopes needed). That unlocks commits, issue flow and contributor data, and takes GitHub from 60 requests an hour to 5,000.
 
-| Command            | What it does                                               |
-| ------------------ | ---------------------------------------------------------- |
-| `pnpm test`        | Unit and contract tests (Vitest)                           |
-| `pnpm check`       | Lint, typecheck, and test                                  |
-| `pnpm build`       | Production build                                           |
-| `pnpm db:generate` | Generate a migration after changing `src/lib/db/schema.ts` |
-| `pnpm db:migrate`  | Apply migrations to `DATABASE_URL`                         |
+| Command            | What it does                                        |
+| ------------------ | --------------------------------------------------- |
+| `pnpm test`        | unit and contract tests (Vitest)                    |
+| `pnpm check`       | lint, typecheck, test                               |
+| `pnpm build`       | production build                                    |
+| `pnpm db:generate` | new migration after changing `src/lib/db/schema.ts` |
+| `pnpm db:migrate`  | apply migrations to `DATABASE_URL`                  |
 
-## Deploy (free)
+If you pull new migrations while `pnpm dev` is running, restart it. The local database connection is opened once per process.
 
-1. Push to GitHub and import the repo in Netlify. It detects Next.js; `netlify.toml` sets the build.
-2. Add a database: either enable **Netlify DB** (which provisions Neon and sets `NETLIFY_DATABASE_URL`), or create a free [Neon](https://neon.tech) project and set `DATABASE_URL`.
-3. Set `GITHUB_TOKEN`. Netlify's shared IPs hit GitHub's anonymous limit quickly without one.
-4. Set `CRON_SECRET` to any long random string. The scheduled function in `netlify/functions/drain-queue.mts` uses it to drain the refresh queue and pre-warm popular packages every five minutes.
+## Deploy it (free)
 
-Migrations run during the build whenever a database URL is present.
+1. Push to GitHub and import the repo into Netlify. It figures out it's Next.js; `netlify.toml` handles the build.
+2. Add a database: turn on **Netlify DB** (it provisions Neon and sets `NETLIFY_DATABASE_URL`), or make a free [Neon](https://neon.tech) project and set `DATABASE_URL`.
+3. Set `GITHUB_TOKEN`. Netlify's shared IPs run through GitHub's anonymous limit fast.
+4. Set `CRON_SECRET` to any long random string. The scheduled function in `netlify/functions/drain-queue.mts` uses it to drain the queue every five minutes.
 
-## Project layout
+Migrations run during the build whenever there's a database URL.
+
+## Where things live
 
 ```
 src/
-  app/                  routes: home, /package/[...name], /compare, /repo/[owner]/[name],
-                        /about, /api/search, /api/queue/{pump,drain}
-  components/           UI; report/ and repo/ hold each report's building blocks
+  app/                  pages: home, /package/[...name], /compare, /repo/[owner]/[name],
+                        /tracked, /about, plus /api/search, /api/tracked, /api/queue/{pump,drain}
+  components/           UI; report/, repo/ and tracking/ hold each feature's pieces
   lib/
     http.ts             the one place that talks to the network
     npm/ github/ osv/   one client per upstream API, each with a pure mapper
     health/             signals → findings → verdict (pure, deterministic)
-    db/                 schema; report, guard, queue, and repo stores (Drizzle + memory)
-    guard/              who may spend upstream requests, and when (pure policy + wiring)
-    queue/              the refresh queue's worker, pre-warming, and job
-    repo/               manifests → dependencies → repository report
-    report/             collection, the caching read path, Next cache wiring
+    report/             gathering signals, the caching read path, Next cache wiring
+    guard/              who gets to spend upstream requests, and when
+    queue/              the refresh queue's worker, pre-warming, the job
+    repo/               manifests → dependencies → repo report, change detection
+    tracking/           the browser-side tracked list and its statuses
     similar/            curated alternatives, keyword fallback, migration guides
+    db/                 schema, plus a Drizzle and an in-memory version of every store
 netlify/functions/      the five-minute scheduled drain
 drizzle/                generated SQL migrations
 ```
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org), one logical change each.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org), one logical change each, so `git log` reads like a build diary. What I'd build next is in [docs/roadmap.md](docs/roadmap.md).
