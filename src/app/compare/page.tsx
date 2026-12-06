@@ -4,6 +4,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ComparisonTable } from "@/components/compare/comparison-table";
 import { Suggestions } from "@/components/compare/suggestions";
 import { Container } from "@/components/container";
+import { PageHeader } from "@/components/page-header";
 import { SearchBox } from "@/components/search/search-box";
 import { normalizePackageName } from "@/lib/npm/package-name";
 import { resolveReport } from "@/lib/report";
@@ -19,14 +20,11 @@ type Props = PageProps<"/compare">;
 
 export default function ComparePage({ searchParams }: Props) {
   return (
-    <Container className="flex flex-col gap-8 py-10 sm:py-14">
-      <header className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Compare packages</h1>
-        <p className="text-muted">
-          Choosing between alternatives? Put up to {MAX_PACKAGES} side by side.
-        </p>
-      </header>
-      <Suspense fallback={<div className="h-64 rounded-xl bg-sunken" aria-busy="true" />}>
+    <Container className="flex flex-col gap-10 py-10 sm:py-14">
+      <PageHeader kicker="Side by side" title="Compare packages">
+        <p>Choosing between alternatives? Put up to {MAX_PACKAGES} next to each other.</p>
+      </PageHeader>
+      <Suspense fallback={<div className="h-64 rounded-xs bg-sunken" aria-busy="true" />}>
         <Comparison searchParams={searchParams} />
       </Suspense>
     </Container>
@@ -48,7 +46,7 @@ async function Comparison({ searchParams }: { searchParams: Props["searchParams"
   const canAdd = names.length < MAX_PACKAGES;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="numbered flex flex-col gap-10">
       {reports.length > 0 && <ComparisonTable reports={reports} names={names} />}
 
       {pending.length > 0 && (
@@ -69,7 +67,7 @@ async function Comparison({ searchParams }: { searchParams: Props["searchParams"
           <Suspense>
             <Suggestions names={names} max={MAX_PACKAGES} />
           </Suspense>
-          <div className="max-w-md">
+          <div className="max-w-md sm:pl-[5rem]">
             <SearchBox
               size="md"
               compareWith={names}

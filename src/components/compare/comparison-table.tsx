@@ -40,12 +40,12 @@ interface TableProps {
 /** Both tables use fixed layout with the same columns, so they line up as one. */
 export function ComparisonTable({ reports, names }: TableProps) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+    <div className="overflow-x-auto border-t border-ink border-b border-b-line">
       <div className="min-w-xl">
         <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="border-b border-line">
-              <th scope="col" className={`${LABEL_COLUMN} px-4 py-4`}>
+              <th scope="col" className={`${LABEL_COLUMN} py-4 pr-4`}>
                 <span className="sr-only">Metric</span>
               </th>
               {reports.map((report) => (
@@ -57,7 +57,7 @@ export function ComparisonTable({ reports, names }: TableProps) {
         </table>
 
         <details className="group border-t border-line">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm text-muted select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm text-accent select-none hover:underline [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">Show {DETAIL_ROWS.length} more rows</span>
             <span className="hidden group-open:inline">Hide details</span>
           </summary>
@@ -72,18 +72,18 @@ export function ComparisonTable({ reports, names }: TableProps) {
 
 function PackageHeader({ report, names }: { report: PackageReport; names: string[] }) {
   return (
-    <th scope="col" className="px-4 py-4 text-left align-top">
+    <th scope="col" className="border-l border-line px-4 py-4 text-left align-top">
       <div className="flex flex-col items-start gap-2">
         <Link
           href={packagePath(report.name)}
-          className="font-mono text-base font-semibold break-words hover:underline"
+          className="font-mono text-base font-medium tracking-[-0.02em] break-words hover:underline"
         >
           {report.name}
         </Link>
         <VerdictBadge verdict={report.health.verdict} size="sm" />
         <Link
           href={comparePath(names.filter((n) => n !== report.name))}
-          className="text-xs font-normal text-muted hover:text-ink"
+          className="text-xs font-normal text-muted underline-offset-4 hover:text-ink hover:underline"
         >
           Remove
         </Link>
@@ -97,14 +97,17 @@ function Rows({ metrics, reports }: { metrics: Metric[]; reports: PackageReport[
     <tbody className="divide-y divide-line">
       {metrics.map((metric) => (
         <tr key={metric.label}>
-          <th scope="row" className={`${LABEL_COLUMN} px-4 py-3 text-left font-normal text-muted`}>
+          <th
+            scope="row"
+            className={`${LABEL_COLUMN} eyebrow py-3 pr-4 text-left align-top !leading-5`}
+          >
             {metric.label}
           </th>
           {reports.map((report) => {
             const hint = metric.hint?.(report);
             return (
-              <td key={report.name} className="px-4 py-3 align-top">
-                <span className={metric.prose ? "" : "font-mono tabular-nums"}>
+              <td key={report.name} className="border-l border-line px-4 py-3 align-top">
+                <span className={metric.prose ? "" : "figure text-base"}>
                   {metric.value(report)}
                 </span>
                 {hint && <span className="block text-xs text-muted">{hint}</span>}
