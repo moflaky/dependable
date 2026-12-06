@@ -5,6 +5,7 @@ import { SearchBox } from "@/components/search/search-box";
 import { rollUp } from "@/lib/tracking/rollup";
 import type { TrackedStatus } from "@/lib/tracking/status";
 import { encodeShare, markSeen, untrack, type TrackedItem } from "@/lib/tracking/tracked";
+import { FixFirst } from "./fix-first";
 import { ImportBanner } from "./import-banner";
 import { RollUpSummary } from "./rollup-summary";
 import { TrackedRow } from "./tracked-row";
@@ -66,6 +67,7 @@ export function TrackedDashboard() {
             </p>
           )}
           {rollup && <RollUpSummary rollup={rollup} />}
+          {rollup && <FixFirst fixFirst={rollup.fixFirst} behind={rollup.behind} />}
           {groups.map(
             ([title, group]) =>
               group.length > 0 && (
