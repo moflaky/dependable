@@ -10,6 +10,9 @@ export function SiteHeader() {
           dependable
         </Link>
         <nav className="flex items-center gap-5 text-sm text-muted">
+          <Link href="/tracked" className="hover:text-ink">
+            Tracked
+          </Link>
           <Link href="/compare" className="hover:text-ink">
             Compare
           </Link>
