@@ -28,7 +28,8 @@ describe("parseHistory", () => {
 });
 
 describe("recordSnapshot", () => {
-  const now = new Date("2026-12-05T12:00:00Z");
+  // Local time, like the visitor's clock.
+  const now = new Date(2026, 11, 5, 23, 30);
 
   it("replaces today's entry instead of adding a second one", () => {
     const history = [snap("2026-12-04", 1, 1, 1), snap("2026-12-05", 5, 5, 5)];
@@ -39,9 +40,10 @@ describe("recordSnapshot", () => {
   });
 
   it("keeps a rolling month", () => {
-    const history = Array.from({ length: 40 }, (_, i) =>
-      snap(new Date(now.getTime() - (40 - i) * 86_400_000).toISOString().slice(0, 10)),
-    );
+    const local = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    // The 40 days before today, Oct 26 to Dec 4.
+    const history = Array.from({ length: 40 }, (_, i) => snap(local(new Date(2026, 11, i - 35))));
     const next = recordSnapshot(history, { avoid: 0, caution: 0, healthy: 1 }, now);
     expect(next).toHaveLength(HISTORY_DAYS);
     expect(next.at(-1)?.day).toBe("2026-12-05");

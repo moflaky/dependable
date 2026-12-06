@@ -37,7 +37,11 @@ export function parseHistory(raw: string | null): Snapshot[] {
   }
 }
 
-const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+/** The visitor's own calendar day, not UTC's: "today" should mean their today. */
+const dayOf = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
 
 /** Today's totals replace any earlier ones from today; anything over a month old drops off. */
 export function recordSnapshot(
@@ -46,7 +50,9 @@ export function recordSnapshot(
   now: Date,
 ): Snapshot[] {
   const today = dayOf(now);
-  const oldest = dayOf(new Date(now.getTime() - (HISTORY_DAYS - 1) * 86_400_000));
+  const start = new Date(now);
+  start.setDate(start.getDate() - (HISTORY_DAYS - 1));
+  const oldest = dayOf(start);
   return [
     ...history.filter((s) => s.day !== today && s.day >= oldest),
     { day: today, avoid: counts.avoid, caution: counts.caution, healthy: counts.healthy },
