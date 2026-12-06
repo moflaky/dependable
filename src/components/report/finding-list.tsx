@@ -8,7 +8,10 @@ const CATEGORY_LABELS: Record<Finding["category"], string> = {
   compatibility: "Compatibility",
 };
 
-/** Findings as a list. Framed as a card on its own; unframed inside a disclosure. */
+/**
+ * Findings as ruled entries: a tone mark, the finding, and its category in the margin.
+ * `framed` adds the outer rules when the list stands on its own.
+ */
 export function FindingList({
   findings,
   framed = true,
@@ -17,23 +20,22 @@ export function FindingList({
   framed?: boolean;
 }) {
   if (findings.length === 0) return null;
-  const frame = framed ? "rounded-xl border border-line bg-surface" : "";
 
   return (
-    <ul className={`divide-y divide-line ${frame}`}>
+    <ul className={`divide-y divide-line ${framed ? "border-y border-line" : ""}`}>
       {findings.map((finding) => (
-        <li key={finding.id} className="flex gap-3 px-4 py-3.5">
-          <span
-            className={`mt-2 size-2 shrink-0 rounded-full ${TONE_STYLES[finding.tone].dot}`}
-            aria-hidden
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <p className="font-medium">{finding.title}</p>
-              <p className="text-xs text-muted">{CATEGORY_LABELS[finding.category]}</p>
-            </div>
-            <p className="mt-0.5 text-sm text-pretty text-muted">{finding.detail}</p>
+        <li
+          key={finding.id}
+          className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-3 py-3.5 sm:grid-cols-[0.75rem_minmax(0,1fr)_7.5rem]"
+        >
+          <span className={`mt-[0.45rem] size-2 ${TONE_STYLES[finding.tone].dot}`} aria-hidden />
+          <div className="flex flex-col gap-0.5">
+            <p className="font-medium">{finding.title}</p>
+            <p className="text-sm text-pretty text-muted">{finding.detail}</p>
           </div>
+          <p className="eyebrow col-start-2 mt-1 sm:col-start-3 sm:mt-[0.2rem] sm:text-right">
+            {CATEGORY_LABELS[finding.category]}
+          </p>
         </li>
       ))}
     </ul>

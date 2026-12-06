@@ -14,13 +14,13 @@ export function AdvisoryList({ advisories }: { advisories: Advisory[] }) {
   if (advisories.length === 0) return null;
 
   return (
-    <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+    <ul className="divide-y divide-line border-y border-line">
       {advisories.map((advisory) => {
         const tone = TONE_STYLES[SEVERITY_TONE[advisory.severity]];
         return (
-          <li key={advisory.id} className="flex items-start gap-3 px-4 py-3">
+          <li key={advisory.id} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-3">
             <span
-              className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium capitalize ${tone.soft} ${tone.text}`}
+              className={`mt-0.5 self-start justify-self-start rounded-xs border px-1.5 py-px text-[0.6875rem] font-semibold tracking-[0.07em] uppercase ${tone.border} ${tone.text}`}
             >
               {advisory.severity}
             </span>

@@ -2,11 +2,19 @@ import type { Tone, Verdict } from "@/lib/health/types";
 
 /** Every tone-dependent style in the app comes from these two maps. */
 
-export const TONE_STYLES: Record<Tone, { dot: string; text: string; soft: string }> = {
-  good: { dot: "bg-good", text: "text-good", soft: "bg-good-soft" },
-  neutral: { dot: "bg-line-strong", text: "text-muted", soft: "bg-sunken" },
-  warn: { dot: "bg-warn", text: "text-warn", soft: "bg-warn-soft" },
-  bad: { dot: "bg-bad", text: "text-bad", soft: "bg-bad-soft" },
+export const TONE_STYLES: Record<
+  Tone,
+  { dot: string; text: string; soft: string; border: string }
+> = {
+  good: { dot: "bg-good", text: "text-good", soft: "bg-good-soft", border: "border-good" },
+  neutral: {
+    dot: "bg-line-strong",
+    text: "text-muted",
+    soft: "bg-sunken",
+    border: "border-line-strong",
+  },
+  warn: { dot: "bg-warn", text: "text-warn", soft: "bg-warn-soft", border: "border-warn" },
+  bad: { dot: "bg-bad", text: "text-bad", soft: "bg-bad-soft", border: "border-bad" },
 };
 
 export const VERDICTS: Record<Verdict, { label: string; summary: string; tone: Tone }> = {

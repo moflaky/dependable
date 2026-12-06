@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** A small bordered link for a package name, with a muted prefix such as "vs" or "+". */
+/** A small ruled link for a package name, with a muted prefix such as "vs" or "+". */
 export function ChipLink({
   href,
   prefix,
@@ -14,9 +14,9 @@ export function ChipLink({
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 font-mono text-sm hover:border-line-strong hover:bg-sunken"
+      className="inline-flex items-baseline gap-2 rounded-xs border border-line-strong bg-surface px-2.5 py-1 font-mono text-[0.8125rem] transition-colors hover:border-ink/50 hover:bg-sunken"
     >
-      <span className="text-muted" aria-hidden>
+      <span className="font-sans text-xs text-muted" aria-hidden>
         {prefix}
       </span>
       {children}

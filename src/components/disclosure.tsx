@@ -8,26 +8,33 @@ interface DisclosureProps {
   children: ReactNode;
 }
 
-/** Collapsible section on native <details>: keyboard and screen-reader support for free, no JS. */
+/**
+ * A ruled, collapsible row on native <details>: keyboard and screen-reader support for
+ * free, no JS. Stacked ones share their rules, like the lines of a form.
+ */
 export function Disclosure({ title, meta, defaultOpen, children }: DisclosureProps) {
   return (
-    <details open={defaultOpen} className="group rounded-xl border border-line bg-surface">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 select-none [&::-webkit-details-marker]:hidden">
-        <span className="font-medium">{title}</span>
-        <span className="flex items-center gap-3 text-sm text-muted">
-          {meta}
-          <Chevron />
+    <details open={defaultOpen} className="group border-b border-line first-of-type:border-t">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-3 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span className="flex items-baseline gap-3">
+          <Marker />
+          <span className="font-medium">{title}</span>
         </span>
+        <span className="text-sm text-muted">{meta}</span>
       </summary>
-      <div className="border-t border-line">{children}</div>
+      <div className="pb-5 pl-7">{children}</div>
     </details>
   );
 }
 
-function Chevron() {
+function Marker() {
   return (
-    <svg viewBox="0 0 16 16" className="size-4 group-open:rotate-180" aria-hidden>
-      <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    <svg
+      viewBox="0 0 12 12"
+      className="size-3 shrink-0 translate-y-px text-muted transition-transform duration-200 ease-out group-open:rotate-45"
+      aria-hidden
+    >
+      <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.25" />
     </svg>
   );
 }

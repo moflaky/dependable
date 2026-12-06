@@ -2,43 +2,45 @@
 
 /*
  * Design tokens. Components use these through Tailwind utilities (bg-surface, text-muted…)
- * and never hardcode a color. Light by default, dark via the OS preference.
+ * and never hardcode a color. The look is an inspection report: warm paper and blue-black ink
+ * in light mode, a carbon copy in dark, and color kept for the three verdicts and links.
+ * See .impeccable.md for the reasoning.
  */
 :root {
-  --bg: oklch(98.5% 0.003 90);
-  --surface: oklch(100% 0 0);
-  --sunken: oklch(96.5% 0.004 90);
-  --ink: oklch(22% 0.01 260);
-  --muted: oklch(50% 0.012 260);
-  --line: oklch(91% 0.006 90);
-  --line-strong: oklch(84% 0.008 90);
-  --accent: oklch(48% 0.13 255);
+  --bg: oklch(97.4% 0.011 84);
+  --surface: oklch(99.2% 0.005 84);
+  --sunken: oklch(94.6% 0.014 82);
+  --ink: oklch(23% 0.022 266);
+  --muted: oklch(47% 0.02 266);
+  --line: oklch(88% 0.014 80);
+  --line-strong: oklch(78% 0.018 78);
+  --accent: oklch(43% 0.13 258);
 
-  --good: oklch(52% 0.12 155);
-  --good-soft: oklch(95.5% 0.035 155);
-  --warn: oklch(58% 0.13 70);
-  --warn-soft: oklch(96% 0.045 85);
-  --bad: oklch(53% 0.18 27);
-  --bad-soft: oklch(95.5% 0.03 27);
+  --good: oklch(47% 0.1 152);
+  --good-soft: oklch(93.5% 0.035 150);
+  --warn: oklch(54% 0.12 62);
+  --warn-soft: oklch(94% 0.045 82);
+  --bad: oklch(49% 0.165 29);
+  --bad-soft: oklch(93.8% 0.03 30);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: oklch(17% 0.006 260);
-    --surface: oklch(20.5% 0.007 260);
-    --sunken: oklch(15% 0.006 260);
-    --ink: oklch(94% 0.005 90);
-    --muted: oklch(70% 0.01 260);
-    --line: oklch(28% 0.008 260);
-    --line-strong: oklch(36% 0.01 260);
-    --accent: oklch(74% 0.11 255);
+    --bg: oklch(18.2% 0.013 262);
+    --surface: oklch(21.4% 0.015 262);
+    --sunken: oklch(15.6% 0.012 262);
+    --ink: oklch(92.5% 0.012 84);
+    --muted: oklch(69% 0.016 262);
+    --line: oklch(29% 0.016 262);
+    --line-strong: oklch(38% 0.018 262);
+    --accent: oklch(76% 0.09 250);
 
-    --good: oklch(76% 0.13 155);
-    --good-soft: oklch(27% 0.045 155);
-    --warn: oklch(82% 0.13 80);
-    --warn-soft: oklch(28% 0.05 75);
-    --bad: oklch(72% 0.15 27);
-    --bad-soft: oklch(28% 0.06 27);
+    --good: oklch(75% 0.12 152);
+    --good-soft: oklch(27% 0.04 152);
+    --warn: oklch(81% 0.12 78);
+    --warn-soft: oklch(28.5% 0.045 72);
+    --bad: oklch(71% 0.145 29);
+    --bad-soft: oklch(28% 0.055 29);
   }
 }
 
@@ -58,8 +60,42 @@
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+}
+
+/* Small-caps labels: the report's field names ("Weekly downloads", "§ Concerns"). */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* A figure set in the report's serif, with numbers that line up in columns. */
+@utility figure {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-optical-sizing: auto;
+}
+
+/* Section numbers (§ 01, § 02…) for whichever sections a report ends up showing. */
+@layer components {
+  .numbered {
+    counter-reset: report-section;
+  }
+  .numbered-item {
+    counter-increment: report-section;
+  }
+  .section-number::before {
+    content: "§ " counter(report-section, decimal-leading-zero);
+  }
 }
 
 @layer base {
@@ -71,15 +107,37 @@
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "cv11";
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-optical-sizing: auto;
+  }
+
+  code,
+  kbd,
+  .font-mono {
+    font-variant-ligatures: none;
   }
 
   ::selection {
-    background: color-mix(in oklch, var(--accent) 25%, transparent);
+    background: color-mix(in oklch, var(--accent) 22%, transparent);
   }
 
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+    }
   }
 }

@@ -49,7 +49,7 @@ export function TrackButton({ kind, id, current }: TrackButtonProps) {
       onClick={() =>
         update((list) => (tracked ? untrack(list, kind, id) : track(list, kind, id, new Date())))
       }
-      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-sunken disabled:opacity-50"
+      className="inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-line-strong bg-surface px-3.5 text-sm font-medium transition-colors hover:border-ink/40 hover:bg-sunken disabled:opacity-50 aria-pressed:border-ink/40"
     >
       <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
         <path

@@ -15,7 +15,7 @@ export function Sparkline({
   values,
   label,
   className = "h-20",
-  color = "text-accent",
+  color = "text-ink",
 }: SparklineProps) {
   if (values.length < 2) return null;
 
@@ -34,12 +34,12 @@ export function Sparkline({
       aria-label={label}
       className={`w-full ${color} ${className}`}
     >
-      <path d={`${line}L${WIDTH},${HEIGHT}L0,${HEIGHT}Z`} fill="currentColor" opacity="0.08" />
+      <path d={`${line}L${WIDTH},${HEIGHT}L0,${HEIGHT}Z`} fill="currentColor" opacity="0.06" />
       <path
         d={line}
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1.25"
         vectorEffect="non-scaling-stroke"
         strokeLinejoin="round"
       />
