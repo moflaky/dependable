@@ -6,11 +6,14 @@ import { lastWeek } from "@/lib/health/rules";
 import type { Finding, Verdict } from "@/lib/health/types";
 import { normalizePackageName } from "@/lib/npm/package-name";
 import { FRESH_FOR_MS } from "@/lib/report/load-report";
-import type { RepoManifest } from "./fetch-manifest";
-import type { DependencyKind } from "./manifest";
+import type { HeadCheck, RepoManifest } from "./fetch-manifest";
+import { diffDependencies, hasChanges, type DependencyKind } from "./manifest";
 
-/** Dependency lists change slowly; re-read the repository at most hourly. */
-export const MANIFEST_FRESH_FOR_MS = 60 * 60 * 1000;
+/**
+ * How long a stored dependency list is trusted without asking GitHub. Asking is nearly free
+ * (a conditional request that answers 304), so this mostly saves the round trip.
+ */
+export const MANIFEST_FRESH_FOR_MS = 15 * 60 * 1000;
 
 export type RepoPackage =
   | { name: string; kind: DependencyKind; state: "pending" }
@@ -42,6 +45,8 @@ export interface RepoReportDependencies {
   repos: RepoStore;
   reports: ReportStore;
   fetchManifest: (ref: GitHubRepoRef) => Promise<RepoManifest | null>;
+  /** Whether the repository has moved since a stored read. */
+  checkHead: (manifest: RepoManifest) => Promise<HeadCheck>;
   /** Whether this visitor may read a repository from GitHub right now. */
   admit: () => Promise<boolean>;
   /** Queues packages for a background refresh. */
@@ -66,11 +71,24 @@ async function readManifest(
   if (stored && now.getTime() - new Date(stored.fetchedAt).getTime() < MANIFEST_FRESH_FOR_MS) {
     return stored;
   }
+
+  // Unchanged since the last read? Then the stored list is still exactly right.
+  if (stored) {
+    const head = await deps.checkHead(stored.manifest).catch(() => null);
+    if (head?.status === "unchanged") {
+      const etag = head.etag ?? stored.manifest.etag ?? null;
+      const entry = { key, manifest: { ...stored.manifest, etag }, fetchedAt: now.toISOString() };
+      await deps.repos.save(entry).catch(() => {});
+      return entry;
+    }
+  }
+
   if (!(await deps.admit())) return stored ?? { status: "rate-limited" };
 
   try {
-    const manifest = await deps.fetchManifest(ref);
-    if (!manifest) return { status: "not-found" };
+    const fetched = await deps.fetchManifest(ref);
+    if (!fetched) return { status: "not-found" };
+    const manifest = { ...fetched, lastChange: lastChange(stored?.manifest, fetched, now) };
     const entry = { key, manifest, fetchedAt: now.toISOString() };
     await deps.repos.save(entry).catch(() => {});
     return entry;
@@ -78,6 +96,18 @@ async function readManifest(
     console.error(`[dependable] couldn't read ${key}`, error);
     return stored ?? { status: "unavailable" };
   }
+}
+
+/** The newest dependency change, carried forward until another one replaces it. */
+function lastChange(
+  before: RepoManifest | undefined,
+  after: RepoManifest,
+  now: Date,
+): RepoManifest["lastChange"] {
+  if (!before || before.sha === after.sha) return before?.lastChange;
+  const changes = diffDependencies(before.dependencies, after.dependencies);
+  if (!hasChanges(changes)) return before.lastChange;
+  return { fromSha: before.sha, toSha: after.sha, detectedAt: now.toISOString(), changes };
 }
 
 /**

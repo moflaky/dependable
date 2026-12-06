@@ -34,6 +34,7 @@ describe("loadRepoReport", () => {
   let deps: RepoReportDependencies;
   let fetchManifest: ReturnType<typeof vi.fn<RepoReportDependencies["fetchManifest"]>>;
   let enqueue: ReturnType<typeof vi.fn<RepoReportDependencies["enqueue"]>>;
+  let checkHead: ReturnType<typeof vi.fn<RepoReportDependencies["checkHead"]>>;
 
   const store = async (name: string, fetchedAt: Date, s = signals()) =>
     reports.save(
@@ -47,10 +48,12 @@ describe("loadRepoReport", () => {
     repos = new MemoryRepoStore();
     fetchManifest = vi.fn(async () => manifest);
     enqueue = vi.fn(async () => {});
+    checkHead = vi.fn(async () => ({ status: "moved" as const }));
     deps = {
       repos,
       reports,
       fetchManifest,
+      checkHead,
       admit: async () => true,
       enqueue,
       now: () => NOW,
@@ -108,5 +111,41 @@ describe("loadRepoReport", () => {
     expect(await loadRepoReport(ref, deps)).toEqual({ status: "not-found" });
     fetchManifest.mockRejectedValueOnce(new Error("down"));
     expect(await loadRepoReport(ref, deps)).toEqual({ status: "unavailable" });
+  });
+
+  describe("when the stored list is older than the freshness window", () => {
+    const later = () => at(MANIFEST_FRESH_FOR_MS);
+
+    it("keeps it without a full read when the repository hasn't moved", async () => {
+      await loadRepoReport(ref, deps);
+      checkHead.mockResolvedValueOnce({ status: "unchanged", etag: 'W/"new"' });
+      const result = await loadRepoReport(ref, { ...deps, now: later });
+      expect(fetchManifest).toHaveBeenCalledTimes(1);
+      expect(result.status === "ok" && result.report.fetchedAt).toBe(later().toISOString());
+      expect((await repos.find("me/app"))?.manifest.etag).toBe('W/"new"');
+    });
+
+    it("re-reads and records what changed when it has moved", async () => {
+      await loadRepoReport(ref, deps);
+      fetchManifest.mockResolvedValueOnce({
+        ...manifest,
+        sha: "def",
+        dependencies: [...manifest.dependencies.slice(1), { name: "new", kind: "prod" }],
+      });
+      const result = await loadRepoReport(ref, { ...deps, now: later });
+      if (result.status !== "ok") throw new Error(result.status);
+      expect(result.report.manifest.lastChange).toMatchObject({
+        fromSha: "abc",
+        toSha: "def",
+        changes: { added: [{ name: "new" }], removed: [{ name: "fine" }] },
+      });
+    });
+
+    it("re-reads without a recorded change when only the commit moved", async () => {
+      await loadRepoReport(ref, deps);
+      fetchManifest.mockResolvedValueOnce({ ...manifest, sha: "def" });
+      const result = await loadRepoReport(ref, { ...deps, now: later });
+      expect(result.status === "ok" && result.report.manifest.lastChange).toBeUndefined();
+    });
   });
 });
