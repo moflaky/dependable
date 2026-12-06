@@ -2,6 +2,8 @@ interface SparklineProps {
   values: number[];
   label: string;
   className?: string;
+  /** A text color class; the line and its fill follow it. */
+  color?: string;
 }
 
 const WIDTH = 600;
@@ -9,7 +11,12 @@ const HEIGHT = 80;
 const PAD = 2;
 
 /** A dependency-free SVG trend line. Scales to its container; the y-axis starts at zero. */
-export function Sparkline({ values, label, className = "" }: SparklineProps) {
+export function Sparkline({
+  values,
+  label,
+  className = "h-20",
+  color = "text-accent",
+}: SparklineProps) {
   if (values.length < 2) return null;
 
   const max = Math.max(...values) || 1;
@@ -25,7 +32,7 @@ export function Sparkline({ values, label, className = "" }: SparklineProps) {
       preserveAspectRatio="none"
       role="img"
       aria-label={label}
-      className={`h-20 w-full text-accent ${className}`}
+      className={`w-full ${color} ${className}`}
     >
       <path d={`${line}L${WIDTH},${HEIGHT}L0,${HEIGHT}Z`} fill="currentColor" opacity="0.08" />
       <path

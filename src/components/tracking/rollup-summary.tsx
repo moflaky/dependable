@@ -1,7 +1,9 @@
 import { StatGrid, type StatProps } from "@/components/report/stat";
 import { TONE_STYLES, VERDICTS } from "@/components/report/tone";
 import type { Verdict } from "@/lib/health/types";
+import type { Snapshot } from "@/lib/tracking/history";
 import type { RollUp } from "@/lib/tracking/rollup";
+import { Trend } from "./trend";
 
 const ORDER: Verdict[] = ["avoid", "caution", "healthy"];
 
@@ -89,7 +91,7 @@ function BarRow({
   );
 }
 
-export function RollUpSummary({ rollup }: { rollup: RollUp }) {
+export function RollUpSummary({ rollup, history }: { rollup: RollUp; history: Snapshot[] }) {
   return (
     <section aria-label="Everything tracked" className="flex flex-col gap-6">
       <StatGrid stats={stats(rollup)} />
@@ -123,6 +125,7 @@ export function RollUpSummary({ rollup }: { rollup: RollUp }) {
           </p>
         </div>
       )}
+      <Trend history={history} />
     </section>
   );
 }

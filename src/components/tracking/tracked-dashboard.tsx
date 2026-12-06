@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SearchBox } from "@/components/search/search-box";
+import { HISTORY_KEY, parseHistory, recordSnapshot } from "@/lib/tracking/history";
 import { rollUp } from "@/lib/tracking/rollup";
 import type { TrackedStatus } from "@/lib/tracking/status";
 import { encodeShare, markSeen, untrack, type TrackedItem } from "@/lib/tracking/tracked";
@@ -10,6 +11,7 @@ import { ImportBanner } from "./import-banner";
 import { RollUpSummary } from "./rollup-summary";
 import { TrackedRow } from "./tracked-row";
 import { statusKey, useTrackedStatuses } from "./use-tracked-statuses";
+import { useStored } from "./use-stored";
 import { useTracked } from "./use-tracked";
 
 /** The roll-up earns its space once there's more than one thing to add up. */
@@ -28,7 +30,25 @@ function seenFrom(status: TrackedStatus | undefined) {
 export function TrackedDashboard() {
   const { items, update, hydrated } = useTracked();
   const { statuses, failed } = useTrackedStatuses(items, hydrated);
+  const { value: history, update: updateHistory } = useStored(HISTORY_KEY, parseHistory);
   const [copied, setCopied] = useState(false);
+  const rollup = useMemo(
+    () => (items.length >= ROLLUP_FROM && statuses.size > 0 ? rollUp(items, statuses) : null),
+    [items, statuses],
+  );
+
+  // Once everything has been checked, today's totals go into this browser's history.
+  const settled =
+    rollup !== null &&
+    rollup.pending === 0 &&
+    items.every((item) => {
+      const status = statuses.get(statusKey(item));
+      return status !== undefined && status.status !== "pending";
+    });
+  useEffect(() => {
+    if (!settled || !rollup) return;
+    updateHistory((list) => recordSnapshot(list, rollup.counts, new Date()));
+  }, [settled, rollup, updateHistory]);
 
   // Things added from a share link have no baseline yet: their first complete status is it.
   useEffect(() => {
@@ -40,7 +60,6 @@ export function TrackedDashboard() {
 
   if (!hydrated) return <DashboardSkeleton />;
   const now = new Date(); // Browser only: the server renders the skeleton above.
-  const rollup = items.length >= ROLLUP_FROM && statuses.size > 0 ? rollUp(items, statuses) : null;
 
   const groups: [string, TrackedItem[]][] = [
     ["Repositories", items.filter((item) => item.kind === "repo")],
@@ -66,7 +85,7 @@ export function TrackedDashboard() {
               Couldn&apos;t load the latest statuses. Showing what we have; try again in a minute.
             </p>
           )}
-          {rollup && <RollUpSummary rollup={rollup} />}
+          {rollup && <RollUpSummary rollup={rollup} history={history} />}
           {rollup && <FixFirst fixFirst={rollup.fixFirst} behind={rollup.behind} />}
           {groups.map(
             ([title, group]) =>
