@@ -3,10 +3,12 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Disclosure } from "@/components/disclosure";
 import { TONE_STYLES, VERDICTS } from "@/components/report/tone";
 import { Section } from "@/components/section";
+import { formatRecency } from "@/lib/format";
 import type { Verdict } from "@/lib/health/types";
 import { packagePath } from "@/lib/paths";
 import type { RepoPackage, RepoReport } from "@/lib/repo";
 import { AttentionList, KindTag } from "./attention-list";
+import { DependencyChanges } from "./dependency-changes";
 
 type Ready = Extract<RepoPackage, { state: "ready" }>;
 const isReady = (pkg: RepoPackage): pkg is Ready => pkg.state === "ready";
@@ -39,7 +41,8 @@ export function RepoReportView({ report }: { report: RepoReport }) {
           >
             {manifest.branch}@{manifest.sha.slice(0, 7)}
           </a>
-          {manifest.omitted > 0 && `, plus ${manifest.omitted} more past the limit of 150`}.
+          {manifest.omitted > 0 && `, plus ${manifest.omitted} more past the limit of 150`}. Checked
+          against GitHub {formatRecency(report.fetchedAt, new Date(report.evaluatedAt))}.
         </p>
         <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {(["avoid", "caution", "healthy"] as const).map((verdict) => (
@@ -54,6 +57,14 @@ export function RepoReportView({ report }: { report: RepoReport }) {
           ))}
         </ul>
       </header>
+
+      {manifest.lastChange && (
+        <DependencyChanges
+          change={manifest.lastChange}
+          repoUrl={manifest.url}
+          now={report.evaluatedAt}
+        />
+      )}
 
       {pending.length > 0 && <Progress checked={ready.length} total={packages.length} />}
 

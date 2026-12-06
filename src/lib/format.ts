@@ -22,6 +22,15 @@ export function formatAge(from: string | Date, now: Date): string {
   return plural(Math.floor(days / 365), "year");
 }
 
+/** Like `formatAge`, but down to minutes, for things that happened recently. */
+export function formatRecency(from: string | Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - new Date(from).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return plural(minutes, "minute");
+  if (minutes < 24 * 60) return plural(Math.floor(minutes / 60), "hour");
+  return formatAge(from, now);
+}
+
 function plural(n: number, unit: string): string {
   return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 }
