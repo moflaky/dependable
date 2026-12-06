@@ -1,6 +1,8 @@
 # Plan: a roll-up on the tracked dashboard
 
-Status: planned, not started. Builds on `feat/tracking`.
+Status: shipped on `feat/tracking`. Two changes from the plan while building it: "fix first"
+ranks by severity before how widely a package is used, and long lists expand in place (repository
+reports don't show version ranges, so pointing there for the rest wasn't honest).
 
 ## The idea
 

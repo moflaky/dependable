@@ -13,6 +13,9 @@ Ideas worth building next. Not commitments.
   share link moves the list between devices in the URL fragment. Repositories are re-checked with
   GitHub ETags, so an unchanged repository costs no rate limit, and a changed dependency list is
   shown as a diff.
+- **The tracked roll-up**: across everything tracked, the share that looks dependable, what to fix
+  first, what's behind a major, and a month-long trend kept in the browser. See
+  [the plan](plans/tracked-rollup.md).
 
 ## Next
 

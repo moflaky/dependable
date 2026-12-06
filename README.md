@@ -21,7 +21,7 @@ Every verdict shows its work. You get the answer up top and the reasons undernea
 - **Check a package.** `/package/zod`. Verdict, the concerns, the numbers that matter, a year of downloads, and alternatives in the same category.
 - **Compare a few.** `/compare?p=moment&p=dayjs&p=date-fns`. Up to four side by side, with suggestions for what else to throw in.
 - **Check a whole repo.** Paste a GitHub URL (or just `owner/repo`) into the search box. It reads every `package.json` in the repo, monorepo workspaces included, and leads with the dependencies that need attention, each with its main problem, something to compare it against, and a migration guide when a real one exists.
-- **Track the stuff you care about.** Hit **Track** on any package or repo, and `/tracked` shows you all of them plus what changed since you last looked. "Got worse since you looked 3 days ago: har-validator." No account.
+- **Track the stuff you care about.** Hit **Track** on any package or repo, and `/tracked` shows you all of them plus what changed since you last looked. "Got worse since you looked 3 days ago: har-validator." No account. Track a few and it rolls them up: how much of it all looks dependable, what to fix first, and what's behind a major.
 
 ![The repository report for request/request: 13 of 40 dependencies need a closer look, led by deprecated and archived packages](docs/repo-report.jpg)
 
@@ -102,6 +102,20 @@ I wanted "these are my 5 repos, tell me if anything went bad" without building l
 - Each one remembers what you saw last time you looked at it: the verdicts, plus the commit for repos. The dashboard compares against that, so you get "got worse since you looked 3 days ago", "improved", "new commits, nothing changed", or just "no changes".
 - `/tracked` sends the list in a POST body (so it stays out of URLs and logs), gets a small status for each item, and doesn't store anything.
 - Want it on another device? **Copy a link to this list.** The list rides in the URL's `#fragment`, which browsers never send to the server.
+
+### The roll-up
+
+Once you track more than one thing, the per-item list stops answering the real question, which is "how's my stuff doing, overall, and what do I fix first?" So the top of `/tracked` adds it all up:
+
+![The tracked dashboard: 87% of 157 unique packages look dependable, 20 need a look, 59 are behind a major, a verdict bar per repository, and a fix-first list led by har-validator](docs/tracked.jpg)
+
+- **Every package counts once.** express and request share a bunch of dependencies, and a package you track on its own might also be in one of your repos. The totals dedupe by name, so "157 unique packages" really means 157.
+- **No average score.** I thought about it, but averaging "Think twice" and "Looks dependable" doesn't mean anything. "87% of your dependencies look dependable" says the same thing honestly.
+- **Fix these first** is the flagged packages across everything, Think twice before Use with care, then the ones most of your repos use, runtime before dev.
+- **Behind a major** is the "how many upgrades am I sitting on" number: your `package.json` range can't install the latest major (`^14.1.1` when nyc is on 18). I wrote a small range reader for this instead of pulling in `semver`. It handles `^`, `~`, `1.x`, comparators, hyphen ranges and `||`, treats each `0.minor` like its own major, and anything it can't read counts as _not_ behind. A wrong "upgrade available" is worse than a missed one.
+- **The trend** is "need a look" over the last month. It's stored in your browser too, one row per day with just the counts (no package names), and it only shows up after three days so a single dot doesn't pretend to be a trend.
+
+All of that is one pure function ([`rollup.ts`](src/lib/tracking/rollup.ts)) over the same statuses the list already fetches, so it's unit-tested like everything else and costs nothing extra upstream.
 
 The trade-off is that I can't email you when something changes, because that would mean storing your email. That's where Dependabot still wins, and it's fine. This is the "glance at my side projects" version.
 
