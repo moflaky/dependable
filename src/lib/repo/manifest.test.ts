@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { collectDependencies, manifestPaths, registryName, workspacePatterns } from "./manifest";
+import {
+  collectDependencies,
+  diffDependencies,
+  hasChanges,
+  manifestPaths,
+  registryName,
+  versionRange,
+  workspacePatterns,
+} from "./manifest";
 
 describe("registryName", () => {
   it.each([
@@ -72,16 +80,16 @@ describe("manifestPaths", () => {
 describe("collectDependencies", () => {
   it("dedupes, prefers runtime over dev, skips internal packages, runtime first", () => {
     const result = collectDependencies([
-      { name: "root", devDependencies: { zod: "^3", vitest: "^2", "@me/ui": "workspace:*" } },
+      { name: "root", devDependencies: { zod: "^3.1", vitest: "^2", "@me/ui": "workspace:*" } },
       { name: "@me/ui", dependencies: { zod: "^3", react: "^19" } },
       { name: "@me/app", dependencies: { "@me/ui": "^1.0.0", chalk: "npm:chalk@5" } },
     ]);
     expect(result).toEqual({
       dependencies: [
-        { name: "chalk", kind: "prod" },
-        { name: "react", kind: "prod" },
-        { name: "zod", kind: "prod" },
-        { name: "vitest", kind: "dev" },
+        { name: "chalk", kind: "prod", spec: "5" },
+        { name: "react", kind: "prod", spec: "^19" },
+        { name: "zod", kind: "prod", spec: "^3, ^3.1" },
+        { name: "vitest", kind: "dev", spec: "^2" },
       ],
       omitted: 0,
     });
@@ -92,6 +100,38 @@ describe("collectDependencies", () => {
       [{ dependencies: { a: "1" }, devDependencies: { b: "1" } }],
       1,
     );
-    expect(result).toEqual({ dependencies: [{ name: "a", kind: "prod" }], omitted: 1 });
+    expect(result).toEqual({ dependencies: [{ name: "a", kind: "prod", spec: "1" }], omitted: 1 });
+  });
+});
+
+describe("versionRange", () => {
+  it("strips alias prefixes", () => {
+    expect(versionRange("^1.2.0")).toBe("^1.2.0");
+    expect(versionRange("npm:@scope/real@~2.0.0")).toBe("~2.0.0");
+    expect(versionRange("npm:real")).toBe("*");
+  });
+});
+
+describe("diffDependencies", () => {
+  it("finds added, removed, and re-ranged packages", () => {
+    const changes = diffDependencies(
+      [
+        { name: "a", kind: "prod", spec: "^1" },
+        { name: "b", kind: "prod", spec: "^1" },
+        { name: "legacy", kind: "dev" },
+      ],
+      [
+        { name: "a", kind: "prod", spec: "^2" },
+        { name: "c", kind: "dev", spec: "^1" },
+        { name: "legacy", kind: "dev", spec: "^1" },
+      ],
+    );
+    expect(changes).toEqual({
+      added: [{ name: "c", kind: "dev", spec: "^1" }],
+      removed: [{ name: "b", kind: "prod", spec: "^1" }],
+      updated: [{ name: "a", from: "^1", to: "^2" }],
+    });
+    expect(hasChanges(changes)).toBe(true);
+    expect(hasChanges(diffDependencies([], []))).toBe(false);
   });
 });

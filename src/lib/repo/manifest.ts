@@ -13,6 +13,11 @@ export type DependencyKind = "prod" | "dev";
 export interface RepoDependency {
   name: string;
   kind: DependencyKind;
+  /**
+   * The version range as written, e.g. `^3.22.0`. Workspaces that ask for different
+   * ranges are joined with commas. Optional only because older stored manifests lack it.
+   */
+  spec?: string;
 }
 
 export interface PackageJson {
@@ -26,7 +31,7 @@ export interface PackageJson {
 
 const LOCAL = /^(workspace|file|link|portal|patch):/;
 const REMOTE = /^(git|git\+\w+|https?|github|gitlab|bitbucket):|^[\w.-]+\/[\w.-]+(#.*)?$/;
-const ALIAS = /^npm:((?:@[^/@]+\/)?[^@]+)(?:@.*)?$/;
+const ALIAS = /^npm:((?:@[^/@]+\/)?[^@]+)(?:@(.*))?$/;
 
 /**
  * The npm package a dependency actually installs, or null when it isn't from the registry:
@@ -39,6 +44,12 @@ export function registryName(name: string, spec: string): string | null {
   const alias = ALIAS.exec(trimmed);
   const real = alias ? alias[1] : name;
   return isValidPackageName(real) ? real : null;
+}
+
+/** The range a dependency asks for, with an alias's `npm:name@` prefix stripped. */
+export function versionRange(spec: string): string {
+  const alias = ALIAS.exec(spec.trim());
+  return alias ? (alias[2] ?? "*") : spec.trim();
 }
 
 /** Workspace globs from package.json `workspaces` and pnpm-workspace.yaml. Negations dropped. */
@@ -105,6 +116,7 @@ export function manifestPaths(treePaths: string[], patterns: string[], max = MAX
 export function collectDependencies(manifests: PackageJson[], max = MAX_DEPENDENCIES) {
   const internal = new Set(manifests.map((m) => m.name).filter(Boolean));
   const kinds = new Map<string, DependencyKind>();
+  const ranges = new Map<string, Set<string>>();
 
   const add = (deps: Record<string, string> | undefined, kind: DependencyKind) => {
     for (const [name, spec] of Object.entries(deps ?? {})) {
@@ -112,6 +124,7 @@ export function collectDependencies(manifests: PackageJson[], max = MAX_DEPENDEN
       const real = registryName(name, spec);
       if (!real || internal.has(real)) continue;
       if (kind === "prod" || !kinds.has(real)) kinds.set(real, kind);
+      ranges.set(real, (ranges.get(real) ?? new Set()).add(versionRange(spec)));
     }
   };
 
@@ -122,8 +135,44 @@ export function collectDependencies(manifests: PackageJson[], max = MAX_DEPENDEN
   }
   for (const manifest of manifests) add(manifest.devDependencies, "dev");
 
-  const all = [...kinds].map(([name, kind]) => ({ name, kind }));
+  const all: RepoDependency[] = [...kinds].map(([name, kind]) => ({
+    name,
+    kind,
+    spec: [...(ranges.get(name) ?? [])].sort().join(", "),
+  }));
   const order = (d: RepoDependency) => (d.kind === "prod" ? 0 : 1);
   all.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
   return { dependencies: all.slice(0, max), omitted: Math.max(0, all.length - max) };
 }
+
+export interface DependencyChanges {
+  added: RepoDependency[];
+  removed: RepoDependency[];
+  /** Same package, different range. */
+  updated: { name: string; from: string; to: string }[];
+}
+
+/** What changed between two reads of a repository's dependencies. */
+export function diffDependencies(
+  before: RepoDependency[],
+  after: RepoDependency[],
+): DependencyChanges {
+  const old = new Map(before.map((d) => [d.name, d]));
+  const now = new Map(after.map((d) => [d.name, d]));
+  const updated: DependencyChanges["updated"] = [];
+  for (const dep of after) {
+    const previous = old.get(dep.name);
+    // Ranges unknown on either side (older stored data) can't be compared.
+    if (previous?.spec && dep.spec && previous.spec !== dep.spec) {
+      updated.push({ name: dep.name, from: previous.spec, to: dep.spec });
+    }
+  }
+  return {
+    added: after.filter((d) => !old.has(d.name)),
+    removed: before.filter((d) => !now.has(d.name)),
+    updated,
+  };
+}
+
+export const hasChanges = (changes: DependencyChanges) =>
+  changes.added.length + changes.removed.length + changes.updated.length > 0;
