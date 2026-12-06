@@ -23,7 +23,6 @@ export function TrackedDashboard() {
   const { items, update, hydrated } = useTracked();
   const { statuses, failed } = useTrackedStatuses(items, hydrated);
   const [copied, setCopied] = useState(false);
-  const now = new Date();
 
   // Things added from a share link have no baseline yet: their first complete status is it.
   useEffect(() => {
@@ -34,6 +33,7 @@ export function TrackedDashboard() {
   }, [items, statuses, update]);
 
   if (!hydrated) return <DashboardSkeleton />;
+  const now = new Date(); // Browser only: the server renders the skeleton above.
 
   const groups: [string, TrackedItem[]][] = [
     ["Repositories", items.filter((item) => item.kind === "repo")],
