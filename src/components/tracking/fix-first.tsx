@@ -1,10 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { VerdictBadge } from "@/components/report/verdict-badge";
 import { packagePath } from "@/lib/paths";
 import type { RollUpEntry } from "@/lib/tracking/rollup";
 
-const SHOWN = 8;
+const SHOWN = 5;
 
 function usedBy(entry: RollUpEntry) {
   const where =
@@ -25,13 +27,15 @@ function EntryList({
   entries: RollUpEntry[];
   detail: (entry: RollUpEntry) => ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (entries.length === 0) return null;
   const hidden = entries.length - SHOWN;
+  const shown = expanded ? entries : entries.slice(0, SHOWN);
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       <h2 className="text-sm font-medium text-muted">{title}</h2>
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
-        {entries.slice(0, SHOWN).map((entry) => (
+        {shown.map((entry) => (
           <li
             key={entry.name}
             className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3"
@@ -53,9 +57,14 @@ function EntryList({
         ))}
       </ul>
       {hidden > 0 && (
-        <p className="text-xs text-muted">
-          And {hidden} more. Each repository&apos;s own report has the full list.
-        </p>
+        <button
+          type="button"
+          className="self-start text-sm text-accent hover:underline"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? "Show fewer" : `Show all ${entries.length}`}
+        </button>
       )}
     </section>
   );
