@@ -1,4 +1,5 @@
 import { Sparkline } from "@/components/report/sparkline";
+import { Section } from "@/components/section";
 import { needsALook, type Snapshot, TREND_FROM } from "@/lib/tracking/history";
 
 const day = (iso: string) =>
@@ -12,8 +13,7 @@ const day = (iso: string) =>
 export function Trend({ history }: { history: Snapshot[] }) {
   const values = needsALook(history);
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-muted">Need a look, over time</h2>
+    <Section title="Need a look, over time">
       {history.length < TREND_FROM ? (
         <p className="text-sm text-muted">
           The trend starts once you&apos;ve checked in here on {TREND_FROM} different days.
@@ -35,6 +35,6 @@ export function Trend({ history }: { history: Snapshot[] }) {
           </p>
         </>
       )}
-    </div>
+    </Section>
   );
 }

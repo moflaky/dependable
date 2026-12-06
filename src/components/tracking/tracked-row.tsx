@@ -33,7 +33,7 @@ export function TrackedRow({
   onUntrack: () => void;
 }) {
   return (
-    <li className="flex items-start justify-between gap-4 px-4 py-3.5">
+    <li className="flex items-start justify-between gap-4 py-3.5">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link href={href(item)} className="font-mono font-medium break-all hover:underline">
@@ -49,7 +49,7 @@ export function TrackedRow({
       <button
         type="button"
         onClick={onUntrack}
-        className="shrink-0 rounded-md px-2 py-1 text-xs text-muted hover:bg-sunken hover:text-ink"
+        className="shrink-0 text-xs text-muted underline-offset-4 hover:text-ink hover:underline"
         aria-label={`Stop tracking ${item.id}`}
       >
         Untrack
@@ -69,10 +69,7 @@ function Details({ status }: { status: TrackedStatus | undefined }) {
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {(["avoid", "caution", "healthy"] as const).map((verdict) => (
         <li key={verdict} className="flex items-center gap-1.5">
-          <span
-            className={`size-1.5 rounded-full ${TONE_STYLES[VERDICTS[verdict].tone].dot}`}
-            aria-hidden
-          />
+          <span className={`size-1.5 ${TONE_STYLES[VERDICTS[verdict].tone].dot}`} aria-hidden />
           <span className="tabular-nums">{status.counts[verdict]}</span>
           <span className="text-muted">{VERDICTS[verdict].label}</span>
         </li>

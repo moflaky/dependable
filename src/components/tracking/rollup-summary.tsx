@@ -3,6 +3,7 @@ import { TONE_STYLES, VERDICTS } from "@/components/report/tone";
 import type { Verdict } from "@/lib/health/types";
 import type { Snapshot } from "@/lib/tracking/history";
 import type { RollUp } from "@/lib/tracking/rollup";
+import { Section } from "@/components/section";
 import { Trend } from "./trend";
 
 const ORDER: Verdict[] = ["avoid", "caution", "healthy"];
@@ -46,9 +47,9 @@ function stats(rollup: RollUp): StatProps[] {
 /** One bar per repository, split by verdict. Still-checking packages are a count, not a segment. */
 function VerdictBar({ counts }: { counts: Record<Verdict, number> }) {
   const total = ORDER.reduce((sum, v) => sum + counts[v], 0);
-  if (total === 0) return <div className="h-2 flex-1 rounded-full bg-sunken" />;
+  if (total === 0) return <div className="h-1.5 flex-1 bg-sunken" />;
   return (
-    <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-sunken">
+    <div className="flex h-1.5 flex-1 gap-px bg-sunken">
       {ORDER.map(
         (verdict) =>
           counts[verdict] > 0 && (
@@ -93,12 +94,13 @@ function BarRow({
 
 export function RollUpSummary({ rollup, history }: { rollup: RollUp; history: Snapshot[] }) {
   return (
-    <section aria-label="Everything tracked" className="flex flex-col gap-6">
-      <StatGrid stats={stats(rollup)} />
+    <>
+      <div className="border-y border-line py-5">
+        <StatGrid stats={stats(rollup)} />
+      </div>
 
       {rollup.repos.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-muted">Verdicts by repository</h2>
+        <Section title="Verdicts by repository">
           <ul className="flex flex-col gap-2.5">
             {rollup.repos.length > 1 && (
               <BarRow label="Everything" counts={rollup.counts} pending={rollup.pending} strong />
@@ -116,16 +118,16 @@ export function RollUpSummary({ rollup, history }: { rollup: RollUp; history: Sn
             {ORDER.map((verdict) => (
               <span key={verdict} className="flex items-center gap-1.5">
                 <span
-                  className={`size-1.5 rounded-full ${TONE_STYLES[VERDICTS[verdict].tone].dot}`}
+                  className={`size-1.5 ${TONE_STYLES[VERDICTS[verdict].tone].dot}`}
                   aria-hidden
                 />
                 {VERDICTS[verdict].label}
               </span>
             ))}
           </p>
-        </div>
+        </Section>
       )}
       <Trend history={history} />
-    </section>
+    </>
   );
 }

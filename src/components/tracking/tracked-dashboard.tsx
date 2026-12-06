@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { SearchBox } from "@/components/search/search-box";
+import { Section } from "@/components/section";
 import { HISTORY_KEY, parseHistory, recordSnapshot } from "@/lib/tracking/history";
 import { rollUp } from "@/lib/tracking/rollup";
 import type { TrackedStatus } from "@/lib/tracking/status";
@@ -67,7 +68,7 @@ export function TrackedDashboard() {
   ];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="numbered flex flex-col gap-12">
       <ImportBanner items={items} update={update} />
 
       {items.length === 0 ? (
@@ -81,7 +82,7 @@ export function TrackedDashboard() {
       ) : (
         <>
           {failed && (
-            <p className="rounded-lg border border-warn/40 bg-warn-soft px-4 py-3 text-sm">
+            <p className="rounded-xs border border-warn/50 bg-warn-soft px-4 py-3 text-sm">
               Couldn&apos;t load the latest statuses. Showing what we have; try again in a minute.
             </p>
           )}
@@ -90,9 +91,8 @@ export function TrackedDashboard() {
           {groups.map(
             ([title, group]) =>
               group.length > 0 && (
-                <section key={title} aria-label={title} className="flex flex-col gap-3">
-                  <h2 className="text-sm font-medium text-muted">{title}</h2>
-                  <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+                <Section key={title} title={title}>
+                  <ul className="divide-y divide-line border-y border-line">
                     {group.map((item) => (
                       <TrackedRow
                         key={statusKey(item)}
@@ -103,7 +103,7 @@ export function TrackedDashboard() {
                       />
                     ))}
                   </ul>
-                </section>
+                </Section>
               ),
           )}
 
@@ -143,8 +143,8 @@ export function TrackedDashboard() {
 function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading tracked list">
-      <div className="h-5 w-32 rounded-md bg-sunken" />
-      <div className="h-40 rounded-xl bg-sunken" />
+      <div className="h-20 rounded-xs bg-sunken" />
+      <div className="h-40 rounded-xs bg-sunken" />
     </div>
   );
 }

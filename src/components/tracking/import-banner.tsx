@@ -41,7 +41,7 @@ export function ImportBanner({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-sunken px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xs border border-ink/30 bg-surface px-4 py-3 text-sm">
       <p>
         This link has {incoming.length} {incoming.length === 1 ? "thing" : "things"} to track:{" "}
         <span className="font-mono">{incoming.map((item) => item.id).join(", ")}</span>
@@ -55,14 +55,14 @@ export function ImportBanner({
             );
             clearHash();
           }}
-          className="rounded-md bg-ink px-3 py-1.5 font-medium text-bg hover:opacity-90"
+          className="rounded-sm bg-ink px-3 py-1.5 font-medium text-bg hover:bg-ink/85"
         >
           Add them
         </button>
         <button
           type="button"
           onClick={clearHash}
-          className="rounded-md px-3 py-1.5 text-muted hover:bg-surface hover:text-ink"
+          className="rounded-sm px-3 py-1.5 text-muted hover:bg-sunken hover:text-ink"
         >
           No thanks
         </button>

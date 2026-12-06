@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { VerdictBadge } from "@/components/report/verdict-badge";
+import { Section } from "@/components/section";
 import { packagePath } from "@/lib/paths";
 import type { RollUpEntry } from "@/lib/tracking/rollup";
 
@@ -32,13 +33,12 @@ function EntryList({
   const hidden = entries.length - SHOWN;
   const shown = expanded ? entries : entries.slice(0, SHOWN);
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-muted">{title}</h2>
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+    <Section title={title}>
+      <ul className="divide-y divide-line border-y border-line">
         {shown.map((entry) => (
           <li
             key={entry.name}
-            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3"
+            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
           >
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -66,7 +66,7 @@ function EntryList({
           {expanded ? "Show fewer" : `Show all ${entries.length}`}
         </button>
       )}
-    </section>
+    </Section>
   );
 }
 
