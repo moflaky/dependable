@@ -14,7 +14,7 @@ import { type Metric, METRICS, toStats } from "./metrics";
 import { Sparkline } from "./sparkline";
 import { StatGrid } from "./stat";
 import { VERDICTS } from "./tone";
-import { VerdictBadge } from "./verdict-badge";
+import { VerdictStamp } from "./verdict-badge";
 
 /**
  * Ordered by what someone deciding whether to install needs, in turn:
@@ -56,17 +56,32 @@ export function ReportView({ report }: { report: PackageReport }) {
   const notes = byTone(health.findings, ["neutral"]);
 
   return (
-    <article className="flex flex-col gap-10">
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-2xl font-semibold tracking-tight break-words sm:text-4xl">
-            {npm.name}
-          </h1>
-          <VerdictBadge verdict={health.verdict} />
-        </div>
-        {npm.description && <p className="max-w-2xl text-lg text-pretty">{npm.description}</p>}
-        <p className="max-w-2xl text-muted">{VERDICTS[health.verdict].summary}</p>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
+    <article className="numbered flex flex-col gap-12">
+      <div className="flex flex-col gap-6">
+        <header className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <div className="flex min-w-0 flex-col gap-3">
+            <p className="eyebrow">
+              Package report <span className="text-line-strong">/</span>{" "}
+              <span className="font-mono tracking-normal normal-case">v{npm.latestVersion}</span>
+            </p>
+            <h1 className="font-mono text-[2rem] leading-[1.05] font-medium tracking-[-0.035em] break-words sm:text-[2.75rem]">
+              {npm.name}
+            </h1>
+            {npm.description && (
+              <p className="max-w-2xl font-serif text-xl leading-snug text-pretty">
+                {npm.description}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-2.5 sm:items-end">
+            <VerdictStamp verdict={health.verdict} />
+            <p className="max-w-[17rem] text-sm text-pretty text-muted sm:text-right">
+              {VERDICTS[health.verdict].summary}
+            </p>
+          </div>
+        </header>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-y border-line py-3">
           <Suspense fallback={<CompareButtonFallback name={npm.name} />}>
             <CompareButton name={npm.name} />
           </Suspense>
@@ -77,16 +92,16 @@ export function ReportView({ report }: { report: PackageReport }) {
           />
           <ExternalLinks report={report} />
         </div>
-      </header>
 
-      {report.stale && (
-        <p className="rounded-lg border border-warn/40 bg-warn-soft px-4 py-3 text-sm">
-          {report.stale === "pending"
-            ? "A fresh check is queued. Until it finishes, this report is from "
-            : "The sources didn't respond just now. This report is from "}
-          {formatAge(report.fetchedAt, now)} and may be out of date.
-        </p>
-      )}
+        {report.stale && (
+          <p className="rounded-xs border border-warn/50 bg-warn-soft px-4 py-3 text-sm">
+            {report.stale === "pending"
+              ? "A fresh check is queued. Until it finishes, this report is from "
+              : "The sources didn't respond just now. This report is from "}
+            {formatAge(report.fetchedAt, now)} and may be out of date.
+          </p>
+        )}
+      </div>
 
       {concerns.length > 0 && (
         <Section title="Concerns">
@@ -100,17 +115,20 @@ export function ReportView({ report }: { report: PackageReport }) {
         </Section>
       )}
 
-      <div className="flex flex-col gap-6">
+      <Section title="At a glance">
         <StatGrid stats={toStats(KEY_STATS, report)} />
         {signals.downloads.length > 1 && (
-          <figure className="flex flex-col gap-2">
+          <figure className="flex flex-col gap-2 pt-2">
             <Sparkline values={signals.downloads} label={`Weekly downloads of ${npm.name}`} />
-            <figcaption className="text-xs text-muted">
-              Weekly downloads over the last year
+            <figcaption className="flex justify-between text-xs text-muted">
+              <span>Weekly downloads, last 12 months</span>
+              <span className="figure text-sm text-ink">
+                {formatCompact(signals.downloads.at(-1) ?? 0)}/wk
+              </span>
             </figcaption>
           </figure>
         )}
-      </div>
+      </Section>
 
       <Suspense>
         <Alternatives name={npm.name} />
@@ -122,33 +140,35 @@ export function ReportView({ report }: { report: PackageReport }) {
         </Section>
       )}
 
-      <div className="flex flex-col gap-3">
-        {strengths.length > 0 && (
-          <Disclosure title="In its favour" meta={plural(strengths.length, "strength")}>
-            <FindingList findings={strengths} framed={false} />
+      <Section title="The full record">
+        <div>
+          {strengths.length > 0 && (
+            <Disclosure title="In its favour" meta={plural(strengths.length, "strength")}>
+              <FindingList findings={strengths} framed={false} />
+            </Disclosure>
+          )}
+          {notes.length > 0 && (
+            <Disclosure title="Worth knowing" meta={plural(notes.length, "note")}>
+              <FindingList findings={notes} framed={false} />
+            </Disclosure>
+          )}
+          <Disclosure
+            title="Repository activity"
+            meta={github ? `${formatCompact(github.stars)} stars` : "No GitHub repository"}
+          >
+            <div className="pt-2">
+              <StatGrid stats={toStats(REPOSITORY_STATS, report)} />
+            </div>
           </Disclosure>
-        )}
-        {notes.length > 0 && (
-          <Disclosure title="Worth knowing" meta={plural(notes.length, "note")}>
-            <FindingList findings={notes} framed={false} />
+          <Disclosure title="Package details" meta={npm.license ?? "No license"}>
+            <div className="pt-2">
+              <StatGrid stats={toStats(PACKAGE_STATS, report)} />
+            </div>
           </Disclosure>
-        )}
-        <Disclosure
-          title="Repository activity"
-          meta={github ? `${formatCompact(github.stars)} stars` : "No GitHub repository"}
-        >
-          <div className="p-4">
-            <StatGrid stats={toStats(REPOSITORY_STATS, report)} />
-          </div>
-        </Disclosure>
-        <Disclosure title="Package details" meta={npm.license ?? "No license"}>
-          <div className="p-4">
-            <StatGrid stats={toStats(PACKAGE_STATS, report)} />
-          </div>
-        </Disclosure>
-      </div>
+        </div>
+      </Section>
 
-      <footer className="flex flex-col gap-1 border-t border-line pt-5 text-sm text-muted">
+      <footer className="flex flex-col gap-1 border-t-[3px] border-double border-line-strong pt-4 text-xs text-muted">
         <p>
           Checked {formatAge(report.fetchedAt, now)} against npm, GitHub, and OSV. Reports refresh
           every few hours.
@@ -173,9 +193,16 @@ function ExternalLinks({ report }: { report: PackageReport }) {
   ].filter((link): link is { label: string; href: string } => Boolean(link));
 
   return (
-    <nav aria-label="External links" className="flex flex-wrap items-center gap-x-4 text-sm">
+    <nav
+      aria-label="External links"
+      className="ml-auto flex flex-wrap items-center gap-x-4 text-sm"
+    >
       {links.map((link) => (
-        <a key={link.label} href={link.href} className="text-muted hover:text-ink">
+        <a
+          key={link.label}
+          href={link.href}
+          className="text-muted underline-offset-4 hover:text-ink hover:underline"
+        >
           {link.label} ↗
         </a>
       ))}
