@@ -1,6 +1,9 @@
 /**
- * Netlify scheduled function: every five minutes, ask the app to drain its refresh queue
- * and pre-warm popular packages. The work itself lives in the Next app; this is only a clock.
+ * Netlify scheduled function: every hour, ask the app to pre-warm popular packages and drain
+ * its refresh queue. The work itself lives in the Next app; this is only a clock.
+ *
+ * Every run wakes the database, which then stays up for five idle minutes. Running much more
+ * often than this would use up the free plan's monthly compute hours.
  */
 export default async function drainQueue() {
   const site = process.env.URL;
@@ -17,4 +20,4 @@ export default async function drainQueue() {
   console.log(`[drain-queue] ${response.status} ${await response.text()}`);
 }
 
-export const config = { schedule: "*/5 * * * *" };
+export const config = { schedule: "0 * * * *" };
