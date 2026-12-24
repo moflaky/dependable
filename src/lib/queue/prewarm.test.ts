@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOW, signals } from "@/lib/health/fixtures";
 import { FRESH_FOR_MS } from "@/lib/report/load-report";
-import { pickPrewarm } from "./prewarm";
+import { pickPrewarm, REFRESH_AFTER_MS } from "./prewarm";
 
 const stored = (name: string, ageMs: number) => ({
   name,
@@ -20,6 +20,17 @@ describe("pickPrewarm", () => {
       limit: 10,
     });
     expect(picked).toEqual(["stale", "missing", "forgotten"]);
+  });
+
+  it("takes popular packages that would go stale before the next run", () => {
+    const picked = pickPrewarm({
+      popular: ["lasts", "expiring"],
+      stored: [stored("lasts", REFRESH_AFTER_MS - 1), stored("expiring", REFRESH_AFTER_MS)],
+      stalest: [],
+      now: NOW,
+      limit: 10,
+    });
+    expect(picked).toEqual(["expiring"]);
   });
 
   it("respects the limit", () => {

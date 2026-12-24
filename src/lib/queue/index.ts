@@ -11,23 +11,31 @@ import {
 } from "@/lib/npm/downloads";
 import { normalizePackageName } from "@/lib/npm/package-name";
 import { dependencies } from "@/lib/report/dependencies";
-import { FRESH_FOR_MS, loadReport } from "@/lib/report/load-report";
+import { loadReport } from "@/lib/report/load-report";
 import { ALTERNATIVE_GROUPS } from "@/lib/similar/groups";
 import { drainQueue, type DrainSummary } from "./drain";
-import { pickPrewarm } from "./prewarm";
+import { pickPrewarm, REFRESH_AFTER_MS } from "./prewarm";
 
 /** Past this, new background work is refused rather than queued behind hours of backlog. */
 const MAX_QUEUE = 5_000;
-/** Keep well inside a serverless function's time limit (10 s on Netlify's free plan). */
-export const DEADLINE_MS = 7_000;
-const PREWARM_BATCH = 40;
+const DEADLINE_MS = 7_000;
+/**
+ * The scheduled run has more to get through. The function calling it is cut off at 30 s,
+ * so leave room for a cold start and for the last batch to finish.
+ */
+export const SCHEDULED_DEADLINE_MS = 20_000;
+/**
+ * Most packages one run queues. An hourly run needs about 40 to keep the popular ones
+ * fresh; the rest of the room goes to whatever has gone longest unchecked.
+ */
+const PREWARM_BATCH = 120;
 /** Packages refreshed at once. Their downloads arrive in one bulk request per batch. */
 const CONCURRENCY = 8;
 const POPULAR = [...new Set(ALTERNATIVE_GROUPS.flatMap((group) => group.packages))];
 
 /**
  * Queues packages for a background refresh. Draining happens elsewhere: pages waiting on the
- * queue call the pump route, and a scheduled function drains every few minutes. (Not
+ * queue call the pump route, and a scheduled function drains every hour. (Not
  * `after()` here: under Cache Components, work scheduled during a render runs in the
  * prerender's context, where fetch is rejected.) Best effort: if the queue is down, the
  * next visit tries again.
@@ -47,8 +55,9 @@ export interface QueueJobSummary extends DrainSummary {
 }
 
 /**
- * One run of the background worker: drain what's queued, then, if there's budget and time
- * left, queue popular and long-unchecked packages for the next run.
+ * One run of the background worker: with `prewarm`, first queue popular and long-unchecked
+ * packages, then drain what's queued. Both happen in one run so the database can sleep in
+ * between. What the deadline cuts off waits for the next run, or for a waiting page.
  */
 export async function runQueueJob({
   prewarm = false,
@@ -57,6 +66,18 @@ export async function runQueueJob({
   const { reports, queue, guard } = await getStores();
   const now = new Date();
   await guard.prune(new Date(now.getTime() - 86_400_000).toISOString()).catch(() => {});
+
+  let prewarmed = 0;
+  if (prewarm) {
+    const cutoff = new Date(now.getTime() - REFRESH_AFTER_MS).toISOString();
+    const [stored, stalest] = await Promise.all([
+      reports.fetchTimes(POPULAR),
+      reports.stalest(cutoff, PREWARM_BATCH),
+    ]);
+    const names = pickPrewarm({ popular: POPULAR, stored, stalest, now, limit: PREWARM_BATCH });
+    await queue.enqueue(names, QUEUE_PRIORITY.prewarm, now.toISOString());
+    prewarmed = names.length;
+  }
 
   let batchDownloads = new Map<string, WeeklyDownloads>();
   const downloads = async (name: string) => batchDownloads.get(name) ?? fetchWeeklyDownloads(name);
@@ -67,7 +88,10 @@ export async function runQueueJob({
       prepare: async (names) => {
         batchDownloads = await fetchWeeklyDownloadsBulk(names.map(normalizePackageName));
       },
-      refresh: async (name) => loadReport(name, await dependencies("background", { downloads })),
+      refresh: async (name) =>
+        loadReport(name, await dependencies("background", { downloads }), {
+          freshForMs: REFRESH_AFTER_MS,
+        }),
       canSpend: async () => (await githubApiFor("background")) !== null,
       clock: () => Date.now(),
     },
@@ -80,18 +104,6 @@ export async function runQueueJob({
     } catch {
       // Outside a request that can revalidate: short cache lives cover it.
     }
-  }
-
-  let prewarmed = 0;
-  if (prewarm && summary.stoppedBy === "empty") {
-    const cutoff = new Date(now.getTime() - FRESH_FOR_MS).toISOString();
-    const [stored, stalest] = await Promise.all([
-      reports.findMany(POPULAR),
-      reports.stalest(cutoff, PREWARM_BATCH),
-    ]);
-    const names = pickPrewarm({ popular: POPULAR, stored, stalest, now, limit: PREWARM_BATCH });
-    await queue.enqueue(names, QUEUE_PRIORITY.prewarm, now.toISOString());
-    prewarmed = names.length;
   }
 
   return { ...summary, prewarmed };

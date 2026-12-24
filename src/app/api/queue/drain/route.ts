@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { runQueueJob } from "@/lib/queue";
+import { runQueueJob, SCHEDULED_DEADLINE_MS } from "@/lib/queue";
 
 /** Constant-time, so the secret can't be guessed a character at a time from response timings. */
 function authorized(request: Request): boolean {
@@ -11,8 +11,9 @@ function authorized(request: Request): boolean {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-/** Runs one pass of the background worker. Called every few minutes by a scheduled function. */
+/** Runs one pass of the background worker. Called every hour by a scheduled function. */
 export async function POST(request: Request) {
   if (!authorized(request)) return new Response("Unauthorized", { status: 401 });
-  return Response.json(await runQueueJob({ prewarm: true }));
+  const summary = await runQueueJob({ prewarm: true, deadlineMs: SCHEDULED_DEADLINE_MS });
+  return Response.json(summary);
 }

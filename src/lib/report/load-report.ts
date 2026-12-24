@@ -37,6 +37,8 @@ export interface LoadOptions {
    * callers can decide who gets to spend upstream requests before they're spent.
    */
   refresh?: boolean;
+  /** How old stored signals may be and still be served without refetching. */
+  freshForMs?: number;
 }
 
 /** True when a result is missing or out of date because fetching was deferred. */
@@ -89,7 +91,7 @@ async function safely<T>(operation: () => Promise<T>, fallback: T): Promise<T> {
 export async function loadReport(
   input: string,
   deps: ReportDependencies,
-  { refresh = true }: LoadOptions = {},
+  { refresh = true, freshForMs = FRESH_FOR_MS }: LoadOptions = {},
 ): Promise<ReportResult> {
   const name = normalizePackageName(input);
   if (!isValidPackageName(name)) return { status: "invalid-name" };
@@ -115,7 +117,7 @@ export async function loadReport(
     },
   });
 
-  if (stored && now.getTime() - new Date(stored.fetchedAt).getTime() < FRESH_FOR_MS) {
+  if (stored && now.getTime() - new Date(stored.fetchedAt).getTime() < freshForMs) {
     return build(stored, false);
   }
 

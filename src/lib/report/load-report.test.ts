@@ -48,6 +48,15 @@ describe("loadReport", () => {
     expect(collect).toHaveBeenCalledTimes(2);
   });
 
+  it("refetches sooner when asked for younger data", async () => {
+    const hour = 60 * 60 * 1000;
+    await loadReport("demo", deps());
+    await loadReport("demo", deps(later(hour)), { freshForMs: hour + 1 });
+    expect(collect).toHaveBeenCalledTimes(1);
+    await loadReport("demo", deps(later(hour)), { freshForMs: hour });
+    expect(collect).toHaveBeenCalledTimes(2);
+  });
+
   it("falls back to stale data when upstream fails", async () => {
     await loadReport("demo", deps());
     collect.mockRejectedValueOnce(new Error("rate limited"));

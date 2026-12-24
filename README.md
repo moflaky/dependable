@@ -78,7 +78,8 @@ How that actually works:
 - **Visitors are counted in Postgres, not memory.** Serverless instances don't share memory, so an in-memory rate limiter would limit nothing. Counts are keyed by a truncated hash of the IP. I never store the address itself ([`guard/`](src/lib/guard)).
 - **GitHub tells me how much budget is left,** in headers on every response, so I save that reading. When GraphQL runs low it falls back to REST, which has its own separate budget. When both are low it stops and serves what's stored. Background jobs stop way earlier (1,500 left) than real people do (200 left), so a busy queue never locks a person out ([`policy.ts`](src/lib/guard/policy.ts)).
 - **There's a refresh queue.** One row per package, no matter how many people ask for it. Workers claim jobs with `DELETE … FOR UPDATE SKIP LOCKED … RETURNING`, so two of them can run at once without double-fetching anything. They finish inside a deadline and put failures back with an attempt count ([`drain.ts`](src/lib/queue/drain.ts)).
-- **Who drains it:** any page that's waiting on it, plus a Netlify scheduled function every five minutes. The scheduled run also pre-warms popular packages, so the first person to look at one usually gets a cached page.
+- **Who drains it:** any page that's waiting on it, plus a Netlify scheduled function every hour. The scheduled run also pre-warms popular packages shortly before they'd go stale, so the first person to look at one usually gets a cached page.
+- **Hourly, so the database can sleep.** Neon's free database sleeps after five idle minutes and only counts compute while it's awake. A run every five minutes never lets it sleep, which adds up to more than the free month allows. Pre-warming asks only for names and fetch times, not the stored signals: those are most of a row, and transfer is metered too.
 - **npm's downloads API turned out to be the strictest one.** It started returning 429s during my first big repo test. Now each queue batch asks for every package's downloads in a single bulk request.
 - **Issue counts don't use GitHub search.** Search has its own limit of 30 requests a minute. I read the newest 100 issues inside the same GraphQL query instead, and for really busy repos I extrapolate the count over 90 days ([`issue-window.ts`](src/lib/github/issue-window.ts)).
 
@@ -164,7 +165,7 @@ If you pull new migrations while `pnpm dev` is running, restart it. The local da
 1. Push to GitHub and import the repo into Netlify. It figures out it's Next.js; `netlify.toml` handles the build.
 2. Add a database: turn on **Netlify DB** (it provisions Neon and sets `NETLIFY_DATABASE_URL`), or make a free [Neon](https://neon.tech) project and set `DATABASE_URL`.
 3. Set `GITHUB_TOKEN`. Netlify's shared IPs run through GitHub's anonymous limit fast.
-4. Set `CRON_SECRET` to any long random string. The scheduled function in `netlify/functions/drain-queue.mts` uses it to drain the queue every five minutes.
+4. Set `CRON_SECRET` to any long random string. The scheduled function in `netlify/functions/drain-queue.mts` uses it to drain the queue every hour.
 
 Migrations run during the build whenever there's a database URL.
 
@@ -186,7 +187,7 @@ src/
     tracking/           the browser-side tracked list and its statuses
     similar/            curated alternatives, keyword fallback, migration guides
     db/                 schema, plus a Drizzle and an in-memory version of every store
-netlify/functions/      the five-minute scheduled drain
+netlify/functions/      the hourly scheduled drain
 drizzle/                generated SQL migrations
 ```
 
