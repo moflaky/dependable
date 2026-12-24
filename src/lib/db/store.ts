@@ -26,10 +26,21 @@ export interface RecentCheck {
   fetchedAt: string;
 }
 
+/** When a stored package was last fetched, without the rest of its row. */
+export interface FetchTime {
+  name: string;
+  fetchedAt: string;
+}
+
 export interface ReportStore {
   find(name: string): Promise<StoredPackage | null>;
   /** Every stored package among `names`, in no particular order. */
   findMany(names: string[]): Promise<StoredPackage[]>;
+  /**
+   * Like `findMany`, but leaves `signals` behind. They are nearly all of a row's size, and
+   * the hosted database meters what it sends back.
+   */
+  fetchTimes(names: string[]): Promise<FetchTime[]>;
   /** Upserts the package and that day's snapshot. */
   save(entry: StoredPackage, snapshot: Snapshot): Promise<void>;
   /** Snapshots oldest first, at most `limit` of the latest. */
@@ -50,6 +61,10 @@ export class MemoryStore implements ReportStore {
 
   async findMany(names: string[]) {
     return names.flatMap((name) => this.packages.get(name) ?? []);
+  }
+
+  async fetchTimes(names: string[]) {
+    return (await this.findMany(names)).map(({ name, fetchedAt }) => ({ name, fetchedAt }));
   }
 
   async save(entry: StoredPackage, snapshot: Snapshot) {

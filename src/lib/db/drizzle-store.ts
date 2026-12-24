@@ -1,7 +1,7 @@
 import { asc, desc, eq, inArray, lt } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
-import type { ReportStore, Snapshot, StoredPackage } from "./store";
+import type { FetchTime, ReportStore, Snapshot, StoredPackage } from "./store";
 
 /** Any Drizzle Postgres database: Neon over HTTP in production, PGlite locally and in tests. */
 export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -19,6 +19,15 @@ export class DrizzleStore implements ReportStore {
   async findMany(names: string[]): Promise<StoredPackage[]> {
     if (names.length === 0) return [];
     const rows = await this.db.select().from(packages).where(inArray(packages.name, names));
+    return rows.map((row) => ({ ...row, fetchedAt: row.fetchedAt.toISOString() }));
+  }
+
+  async fetchTimes(names: string[]): Promise<FetchTime[]> {
+    if (names.length === 0) return [];
+    const rows = await this.db
+      .select({ name: packages.name, fetchedAt: packages.fetchedAt })
+      .from(packages)
+      .where(inArray(packages.name, names));
     return rows.map((row) => ({ ...row, fetchedAt: row.fetchedAt.toISOString() }));
   }
 

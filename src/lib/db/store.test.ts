@@ -76,6 +76,17 @@ describe.each([
     expect(await store.findMany([])).toEqual([]);
   });
 
+  it("reads fetch times alone, skipping unknown packages", async () => {
+    await store.save(entry("a", "2026-12-01T00:00:00.000Z"), snapshot("2026-12-01"));
+    await store.save(entry("b", "2026-12-02T00:00:00.000Z"), snapshot("2026-12-02"));
+    const times = await store.fetchTimes(["a", "b", "missing"]);
+    expect(times.sort((x, y) => x.name.localeCompare(y.name))).toStrictEqual([
+      { name: "a", fetchedAt: "2026-12-01T00:00:00.000Z" },
+      { name: "b", fetchedAt: "2026-12-02T00:00:00.000Z" },
+    ]);
+    expect(await store.fetchTimes([])).toEqual([]);
+  });
+
   it("lists the stalest packages before a cutoff, oldest first", async () => {
     await store.save(entry("new", "2026-12-03T00:00:00.000Z"), snapshot("2026-12-03"));
     await store.save(entry("old", "2026-12-01T00:00:00.000Z"), snapshot("2026-12-01"));
